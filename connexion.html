@@ -233,7 +233,10 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
   .st.cur .dot::after{animation:none}.mg.busy .mg-box::after{animation:none;transform:scaleX(1)}
 }
 
-.mg-top.cx{padding-top:clamp(60px,17vh,170px)}
+.mg.has.cxp{min-height:calc(100vh - var(--hh) - var(--fh));display:flex;align-items:center;justify-content:center;padding-top:0;padding-bottom:clamp(30px,6vh,70px)}
+.mg-top.cx{padding-top:0;transition:none}
+.cx-msg{font-size:clamp(15px,1.08vw,17px);line-height:1.5;margin-bottom:clamp(22px,4vh,38px)}
+.cx .btn[disabled]{opacity:.45}
 .cx-tabs{display:flex;gap:2rem;margin-bottom:clamp(8px,2vh,20px)}
 .cx-tabs button{background:none;border:0;padding:.4rem 0;font:300 clamp(15px,1.08vw,17px)/1.2 var(--sans);color:#a4a0a3;cursor:pointer;border-radius:0;text-underline-offset:.32em;text-decoration-thickness:1px;transition:color .3s ease}
 .cx-tabs button[aria-selected=true]{color:var(--mgn);text-decoration:underline}
@@ -263,8 +266,9 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
   </header>
 
   <main id="main">
-    <div class="mg has" id="mg">
+    <div class="mg has cxp" id="mg">
       <div class="mg-top cx" id="cx">
+        <p class="cx-msg">L’espace client ouvrira prochainement. Vous pouvez dès à présent suivre votre paire avec son numéro depuis <a href="mes-gants.html">« Mes gants »</a>.</p>
         <div class="cx-tabs" role="tablist" aria-label="Espace client">
           <button type="button" role="tab" id="tabIn" aria-selected="true" aria-controls="fIn">Connexion</button>
           <button type="button" role="tab" id="tabUp" aria-selected="false" aria-controls="fUp">Créer mon compte</button>
@@ -272,7 +276,7 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
         <form id="fIn" class="fl" role="tabpanel" aria-labelledby="tabIn" novalidate>
           <div class="ff" data-v="email"><input id="inE" name="email" type="email" placeholder=" " maxlength="120" autocomplete="email" spellcheck="false"><label for="inE">Adresse e-mail</label><span class="ck" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.6 8.3l2.2 2.2 4.6-4.6" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
           <div class="ff"><input id="inP" name="pw" type="password" placeholder=" " maxlength="100" autocomplete="current-password"><label for="inP">Mot de passe</label></div>
-          <button class="btn pl" type="submit">me connecter</button>
+          <button class="btn pl" type="submit" disabled>me connecter</button>
           <p class="nt" role="status"></p>
         </form>
         <form id="fUp" class="fl" role="tabpanel" aria-labelledby="tabUp" novalidate hidden>
@@ -287,7 +291,7 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
           </div>
           <div class="ff" data-v="email"><input id="upE" name="email" type="email" placeholder=" " maxlength="120" autocomplete="email" spellcheck="false"><label for="upE">Adresse e-mail</label><span class="ck" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.6 8.3l2.2 2.2 4.6-4.6" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
           <div class="ff"><input id="upP" name="pw" type="password" placeholder=" " maxlength="100" autocomplete="new-password"><label for="upP">Mot de passe</label></div>
-          <button class="btn pl" type="submit">créer mon compte</button>
+          <button class="btn pl" type="submit" disabled>créer mon compte</button>
           <p class="nt" role="status"></p>
         </form>
       </div>
@@ -345,13 +349,7 @@ if(location.hash==='#creer')show('tabUp');
 document.addEventListener('input',function(e){var b=e.target.closest&&e.target.closest('.ff[data-v]');if(b)b.classList.toggle('ok',EMAIL.test(e.target.value.trim()));});
 $('#fUp .seg').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;[].forEach.call(b.parentNode.children,function(x){x.setAttribute('aria-checked',x===b?'true':'false')});});
 /* maquette : rien n'est envoyé ni enregistré */
-[].forEach.call(document.querySelectorAll('.cx form'),function(f){
-  f.addEventListener('submit',function(e){
-    e.preventDefault();var n=f.querySelector('.nt'),em=f.elements.email.value.trim();
-    if(!EMAIL.test(em)){n.textContent='Veuillez saisir une adresse e-mail valide.';f.elements.email.focus();return;}
-    n.textContent='L’espace client ouvrira prochainement. Rien n’a été enregistré : vous pouvez suivre votre paire avec son numéro depuis « Mes gants ».';
-  });
-});
+[].forEach.call(document.querySelectorAll('.cx form'),function(f){f.addEventListener('submit',function(e){e.preventDefault();});});
 })();
 </script>
 </body>

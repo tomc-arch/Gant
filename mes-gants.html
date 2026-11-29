@@ -136,8 +136,8 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 .chk input:focus-visible+.bx{outline:1px solid var(--mgn);outline-offset:3px}
 .chk-s{min-height:1.4em;margin:.5rem 0 0 1.85rem;font-size:.86em;color:#6d7185}
 .mk-h{font-weight:300;font-size:clamp(21px,1.9vw,30px);line-height:1.2;margin:clamp(22px,4vh,40px) 0 clamp(24px,4vh,44px)}
-.mk-h span{position:relative;display:inline-block;border-bottom:1px solid #666466;padding:0 clamp(26px,3vw,46px) .4em 0}
-.mk-h span::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,rgba(5,7,10,0),#05070a 50%,rgba(5,7,10,0));background-size:36% 100%;background-repeat:no-repeat;background-position:-60% 0;animation:mgline 10s ease-in-out infinite}
+.mk-h span{position:relative;display:inline-block;border-bottom:1px solid #d3d4da;padding:0 clamp(26px,3vw,46px) .4em 0}
+.mk-h span::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,rgba(33,44,89,0),#212c59 50%,rgba(33,44,89,0));background-size:36% 100%;background-repeat:no-repeat;background-position:-60% 0;animation:mgline 10s ease-in-out infinite}
 @keyframes mgline{0%{background-position:-60% 0}16%{background-position:160% 0}100%{background-position:160% 0}}
 .tl{list-style:none}
 .st{--dc:clamp(34px,3.6vw,60px);position:relative;display:grid;grid-template-columns:var(--dc) clamp(78px,10.8vw,170px) minmax(0,1fr) auto;grid-template-areas:"dot dt ttl mt" "dot dt dp dp";column-gap:clamp(8px,1.4vw,22px);padding-bottom:clamp(16px,2.6vh,26px);align-items:start}
@@ -171,7 +171,7 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
   .st .dt{padding-top:0}.st .mt{text-align:left;padding-left:0;white-space:normal;margin-top:.2rem;font-size:.92em}
   .st:not(.open) .mt{display:none}
 }
-@media (prefers-reduced-motion:reduce){.mk-h span::after{animation:none;opacity:0}.dp,.dp>div,.st .mt,.sb .chv{transition:none}}
+@media (prefers-reduced-motion:reduce){.dp,.dp>div,.st .mt,.sb .chv{transition:none}}
 
 /* paire livrée : carte et fiche */
 .dl{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);column-gap:clamp(36px,7vw,130px);align-items:center;padding:clamp(34px,8vh,96px) clamp(0px,4.4vw,80px) 0}

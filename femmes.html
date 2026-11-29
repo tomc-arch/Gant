@@ -96,21 +96,27 @@ header.open .burger i:nth-child(3){transform:translateY(-5px) rotate(-45deg)}
 
 main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 .crumb{display:flex;align-items:center;padding:clamp(30px,3.4vw,56px) var(--pad) 0;font:300 var(--nav)/1 var(--sans);letter-spacing:.025em;color:var(--nuit)}
-.gate{position:absolute;left:0;right:0;top:calc(var(--hh) + (100vh - var(--hh) - var(--fh))/2);transform:translateY(-54%);display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 1.4rem;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.gate{position:absolute;left:0;right:0;top:calc(var(--hh) + (100vh - var(--hh) - var(--fh))/2);transform:translateY(-92px);display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 1.4rem;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 @supports (height:100dvh){.gate{top:calc(var(--hh) + (100dvh - var(--hh) - var(--fh))/2)}}
 .gate h1{margin:0;font:400 clamp(15px,1.15vw,19px)/1.3 var(--serif);letter-spacing:.01em;color:var(--nuit)}
 .gate .lead{margin:.85rem 0 0;font:300 var(--nav)/1.5 var(--sans);letter-spacing:.025em;color:var(--nuit);max-width:26rem}
 .gate form{position:relative;width:clamp(260px,22vw,420px);margin-top:clamp(36px,6vh,64px)}
 .gate .fld{position:relative}
 .gate .fld input{display:block;width:100%;height:2.2rem;border:0;border-bottom:1px solid #d9d8d9;border-radius:0;background:transparent;outline:0;padding:0 1.6rem 0 0;font:300 max(16px,1.1vw)/2.2rem var(--sans);letter-spacing:-.01em;color:var(--nuit);text-align:left;-webkit-appearance:none;appearance:none;transition:border-color .3s}
-.gate .fld input::placeholder{color:#adafb2;opacity:1}
+.gate .fld input{height:2.9rem;padding-top:1rem;line-height:1.9rem}
+.gate .fld input::placeholder{color:transparent}
 .gate .fld input:focus{border-bottom-color:#8a8a8f}
-.gate .fld input:focus::placeholder{color:transparent}
+.gate .fld label{position:absolute;left:0;top:50%;transform:translateY(-50%);font:300 max(16px,1.1vw)/1 var(--sans);letter-spacing:-.01em;color:#adafb2;pointer-events:none;transform-origin:left top;transition:transform .35s cubic-bezier(.22,1,.36,1),color .3s,top .35s cubic-bezier(.22,1,.36,1)}
+.gate .fld input:focus+label,.gate .fld input:not(:placeholder-shown)+label{top:.15rem;transform:scale(.62);color:#8a8a8f}
+.gate .rv{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .55s cubic-bezier(.22,1,.36,1),opacity .4s ease,visibility 0s .55s}
+.gate .rv>div{overflow:hidden;min-height:0}
+.gate .rv.on{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .55s cubic-bezier(.22,1,.36,1),opacity .5s .1s ease,visibility 0s}
+@media (prefers-reduced-motion:reduce){.gate .rv,.gate .rv.on,.gate .fld label{transition:none}}
 .gate .ck{position:absolute;right:0;top:50%;margin-top:-.5rem;width:1rem;height:1rem;border-radius:50%;background:#212c59;opacity:0;transform:scale(.6);transition:opacity .35s,transform .45s cubic-bezier(.22,1,.36,1);pointer-events:none}
 .gate .ck svg{position:absolute;inset:0;width:100%;height:100%}
 .gate .fld.ok .ck{opacity:1;transform:none}
 .gate .go{display:block;margin:1.6rem 0 0 auto;width:9.6rem;height:2rem;padding:0;background:transparent;border:1px solid #1a1a1a;border-radius:0;color:var(--nuit);font:300 max(10px,.72vw)/1 var(--sans);letter-spacing:.01em;cursor:pointer;transition:background .35s,color .35s,border-color .35s}
-.gate .go.on{background:#212c59;border-color:#212c59;color:#fff}
+.gate .go{background:#212c59;border-color:#212c59;color:#fff}
 @media (hover:hover){.gate .go:hover{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}}
 .gate .nt{margin:1.3rem 0 0;font:300 max(9.5px,.66vw)/1.45 var(--sans);color:#8f8f8f;text-align:left}
 .gate .nt a{color:inherit;text-decoration:underline;text-underline-offset:2px}
@@ -142,12 +148,13 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
       <form id="gf" novalidate autocomplete="off">
         <input type="text" id="gw" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0">
         <div class="fld" id="gfld">
-          <input id="ge" type="email" name="email" placeholder="votre adresse email" aria-label="Adresse e-mail" autocomplete="email" inputmode="email" enterkeyhint="send" required>
+          <input id="ge" type="email" name="email" placeholder=" " autocomplete="email" inputmode="email" enterkeyhint="send" required><label for="ge">votre adresse email</label>
           <span class="ck" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.6 8.3l2.2 2.2 4.6-4.6" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </div>
-        <button class="go" id="ggo" type="submit">m’avertir</button>
-        <p class="nt" id="gnt">En saisissant votre adresse, vous acceptez de recevoir des nouvelles de la maison. <a href="legal/politique-de-confidentialite.pdf" target="_blank" rel="noopener nofollow">Politique de confidentialité</a></p>
-        <p class="nt er" id="gm" role="status" aria-live="polite" hidden></p>
+        <div class="rv" id="grv"><div>
+          <button class="go" id="ggo" type="submit" tabindex="-1" disabled>m’avertir</button>
+          <p class="nt" id="gnt">En saisissant votre adresse, vous acceptez de recevoir des nouvelles de la maison. <a href="legal/politique-de-confidentialite.pdf" target="_blank" rel="noopener nofollow">Politique de confidentialité</a></p>
+        </div></div>
       </form>
       <p class="ok2" role="status">Merci. Nous vous écrirons dès la parution de nos prochains gants.</p>
     </section>
@@ -193,7 +200,7 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 (function(){
   var ENDPOINT='https://script.google.com/macros/s/AKfycbxK9sQ1A2-rI0C6bI6a3FyEBK9ROkt_RijuKzdcilv5Tk__b2YxBpnrSvq4A-e0f-WT/exec';
   var EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  var f=document.getElementById('gf'),em=document.getElementById('ge'),fld=document.getElementById('gfld'),go=document.getElementById('ggo'),msg=document.getElementById('gm'),nt=document.getElementById('gnt'),g=document.getElementById('gate');
+  var f=document.getElementById('gf'),em=document.getElementById('ge'),fld=document.getElementById('gfld'),go=document.getElementById('ggo'),rv=document.getElementById('grv'),g=document.getElementById('gate');
   var ORIGINE=g.getAttribute('data-origine');
   var sending=false;
   function getQ(){try{return JSON.parse(localStorage.getItem('mhq')||'[]')}catch(e){return []}}
@@ -203,13 +210,12 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
     fetch(ENDPOINT,{method:'POST',mode:'no-cors',body:new URLSearchParams(q[0]),keepalive:true}).then(function(){var r=getQ();r.shift();setQ(r);sending=false;flush()}).catch(function(){sending=false})
   }
   flush();
-  function say(x){if(x){msg.textContent=x;msg.hidden=false;nt.style.visibility='hidden'}else{msg.hidden=true;nt.style.visibility=''}}
-  em.addEventListener('input',function(){var ok=EMAIL.test(em.value.trim());fld.classList.toggle('ok',ok);go.classList.toggle('on',ok);if(!msg.hidden)say('')});
+  em.addEventListener('input',function(){var ok=EMAIL.test(em.value.trim());fld.classList.toggle('ok',ok);rv.classList.toggle('on',ok);go.disabled=!ok;go.tabIndex=ok?0:-1});
   var lock=0;
   f.addEventListener('submit',function(e){
     e.preventDefault();if(lock)return;
-    if(!EMAIL.test(em.value.trim())){say('Veuillez saisir une adresse e-mail valide.');em.focus();return}
-    lock=1;setTimeout(function(){lock=0},500);say('');
+    if(!EMAIL.test(em.value.trim()))return;
+    lock=1;setTimeout(function(){lock=0},500);
     var q=getQ();q.push({email:em.value.trim().toLowerCase(),consent:'oui',origine:ORIGINE,lang:(document.documentElement.lang||'fr').slice(0,2),source:location.pathname||'/',website:document.getElementById('gw').value});setQ(q);flush();
     try{localStorage.setItem('mhg_'+ORIGINE,'1')}catch(x){}
     if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();

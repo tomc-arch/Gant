@@ -83,18 +83,21 @@ header.open .burger i:nth-child(3){transform:translateY(-5px) rotate(-45deg)}
 @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}*{transition-duration:.01ms!important}}
 
 main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
-.mg{--mgn:#212c59;--mgv:#9793ab;--mgl:#cfceda;--mgp:#a5abbc;--mgq:#e1e9f6;font-family:var(--sans);font-weight:300;color:var(--nuit);padding:0 var(--pad) clamp(60px,10vh,120px);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.mg{position:relative;--mgn:#212c59;--mgv:#9793ab;--mgl:#cfceda;--mgp:#a5abbc;--mgq:#e1e9f6;font-family:var(--sans);font-weight:300;color:var(--nuit);padding:0 var(--pad) clamp(60px,10vh,120px);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 .mg .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .mg a{color:inherit}
+.mg-acc{position:absolute;left:var(--pad);top:clamp(22px,4vh,44px);width:34px;height:34px;display:grid;place-items:center;color:var(--mgn);border-radius:50%;transition:background .3s ease}
+.mg-acc:hover{background:#ebf2ff}
+.mg-acc svg{width:22px;height:22px;display:block}
 .mg-top{width:min(526px,100%);margin:0 auto;padding-top:clamp(70px,31vh,300px);transition:padding-top .8s cubic-bezier(.22,1,.36,1)}
 .mg.has .mg-top{padding-top:clamp(26px,5vh,64px)}
-.mg-lead{font-size:clamp(17px,1.4vw,22px);line-height:1.3;margin-bottom:clamp(26px,4vh,44px);max-height:8em;transition:opacity .35s ease,max-height .6s ease,margin .6s ease}
+.mg-lead{font-size:clamp(15px,1.08vw,17px);line-height:1.5;margin-bottom:clamp(26px,4vh,44px);max-height:8em;transition:opacity .35s ease,max-height .6s ease,margin .6s ease}
 .mg.has .mg-lead{opacity:0;max-height:0;margin-bottom:0;overflow:hidden}
 .mg-box{position:relative}
 .mg-box::after{content:"";position:absolute;left:0;bottom:-1px;height:1px;width:100%;background:var(--mgn);transform:scaleX(0);transform-origin:left center;opacity:0}
 .mg.busy .mg-box::after{opacity:1;animation:mgload 1.1s ease-in-out infinite}
 @keyframes mgload{0%{transform:scaleX(0);transform-origin:left center}50%{transform:scaleX(1);transform-origin:left center}51%{transform-origin:right center}100%{transform:scaleX(0);transform-origin:right center}}
-.mg-box input{display:block;width:100%;height:52px;border:1px solid #7c7d7f;border-radius:0;background:transparent;padding:0 52px 0 14px;font:300 clamp(17px,1.35vw,21px)/1 var(--sans);color:var(--mgn);outline:0;-webkit-appearance:none;appearance:none;letter-spacing:.02em}
+.mg-box input{display:block;width:100%;height:52px;border:1px solid #7c7d7f;border-radius:0;background:transparent;padding:0 52px 0 14px;font:300 max(16px,min(1.08vw,17px))/1 var(--sans);color:var(--mgn);outline:0;-webkit-appearance:none;appearance:none;letter-spacing:.02em}
 .mg-box input::placeholder{color:#a4a0a3;letter-spacing:0}
 .mg-box input:focus{border-color:var(--mgn)}
 .mg-edit{position:absolute;right:0;top:0;width:52px;height:52px;background:none;border:0;color:var(--mgn);cursor:pointer;display:none;place-items:center;padding:0}
@@ -104,7 +107,7 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 .mg-res.on{opacity:1;transform:none}
 
 /* code inconnu */
-.er{width:min(526px,100%);margin:clamp(60px,15vh,170px) auto 0;font-size:clamp(15px,1.12vw,18px);line-height:1.3}
+.er{width:min(526px,100%);margin:clamp(60px,15vh,170px) auto 0;font-size:clamp(15px,1.08vw,17px);line-height:1.5}
 .er p+p{margin-top:1.3em}
 .er a:not(.btn){text-underline-offset:.28em;text-decoration-thickness:1px}
 .bts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:2.3rem}
@@ -116,7 +119,7 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 @media (max-width:520px){.bts{grid-template-columns:1fr}}
 
 /* paire en conception */
-.mk{max-width:88rem;margin:clamp(26px,5vh,56px) auto 0;background:#f6f9fe;padding:clamp(22px,3.2vw,48px) clamp(16px,4.4vw,72px) clamp(26px,4vw,60px);font-size:clamp(14.5px,1.08vw,17px);line-height:1.4}
+.mk{max-width:88rem;margin:clamp(26px,5vh,56px) auto 0;padding:clamp(10px,1.6vw,24px) clamp(16px,4.4vw,72px) clamp(26px,4vw,60px);font-size:clamp(14.5px,1.08vw,17px);line-height:1.4}
 .mk-p{max-width:62rem}
 .mk-p+.mk-p{margin-top:.9em}
 .mk-liv b{font-weight:400;color:var(--mgn)}
@@ -129,30 +132,42 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 .chk input:focus-visible+.bx{outline:1px solid var(--mgn);outline-offset:3px}
 .chk-s{min-height:1.4em;margin:.5rem 0 0 1.85rem;font-size:.86em;color:#6d7185}
 .mk-h{font-weight:300;font-size:clamp(21px,1.9vw,30px);line-height:1.2;margin:clamp(22px,4vh,40px) 0 clamp(24px,4vh,44px)}
-.mk-h span{display:inline-block;border-bottom:1px solid #666466;padding:0 clamp(26px,3vw,46px) .4em 0}
+.mk-h span{position:relative;display:inline-block;border-bottom:1px solid #666466;padding:0 clamp(26px,3vw,46px) .4em 0}
+.mk-h span::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,rgba(5,7,10,0),#05070a 50%,rgba(5,7,10,0));background-size:36% 100%;background-repeat:no-repeat;background-position:-60% 0;animation:mgline 10s ease-in-out infinite}
+@keyframes mgline{0%{background-position:-60% 0}16%{background-position:160% 0}100%{background-position:160% 0}}
 .tl{list-style:none}
-.st{position:relative;display:grid;grid-template-columns:clamp(34px,3.6vw,60px) clamp(78px,10.8vw,170px) minmax(0,1fr) auto;column-gap:clamp(8px,1.4vw,22px);padding-bottom:clamp(22px,3.8vh,38px);align-items:start}
-.st::before{content:"";position:absolute;left:calc(clamp(34px,3.6vw,60px)/2 - .5px);top:1.9rem;bottom:-.1rem;width:1px;background:var(--mgq)}
+.st{--dc:clamp(34px,3.6vw,60px);position:relative;display:grid;grid-template-columns:var(--dc) clamp(78px,10.8vw,170px) minmax(0,1fr) auto;grid-template-areas:"dot dt ttl mt" "dot dt dp dp";column-gap:clamp(8px,1.4vw,22px);padding-bottom:clamp(16px,2.6vh,26px);align-items:start}
+.st::before{content:"";position:absolute;left:calc(var(--dc)/2 - .5px);top:1.9rem;bottom:-.1rem;width:1px;background:var(--mgq)}
 .st.done::before,.st.cur::before{background:var(--mgp)}
 .st:last-child::before{display:none}
-.st .dot{width:1.55rem;height:1.55rem;border-radius:50%;background:var(--mgq);justify-self:center;margin-top:-.1rem;position:relative}
+.st .dot{grid-area:dot;width:1.55rem;height:1.55rem;border-radius:50%;background:var(--mgq);justify-self:center;margin-top:-.1rem;position:relative}
 .st.done .dot,.st.cur .dot{background:#05070a}
 .st.next .dot{background:var(--mgp)}
 .st.cur .dot::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1px solid #05070a;opacity:0;animation:mgpulse 2.8s ease-out infinite}
 @keyframes mgpulse{0%{transform:scale(.8);opacity:.5}100%{transform:scale(1.35);opacity:0}}
-.st .dt{font-weight:700;color:var(--mgp);font-size:.98em;padding-top:.04em;font-variant-numeric:tabular-nums}
-.st h3{font-weight:700;font-size:1.04em;line-height:1.25;color:#05070a}
+.st .dt{grid-area:dt;font-weight:700;color:var(--mgp);font-size:.98em;padding-top:.04em;font-variant-numeric:tabular-nums}
+.st h3{grid-area:ttl;font-weight:700;font-size:1.04em;line-height:1.25;color:#05070a;margin:0}
 .st.next h3,.st.later h3{color:#b2b5bc}
 .st.later .dt{color:#c3cadb}
-.st p{margin-top:.05rem;white-space:pre-line;color:#05070a}
-.st .mt{text-align:right;white-space:nowrap;padding-left:1rem}
+.sb{display:inline-flex;align-items:center;gap:.7rem;max-width:100%;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:0;text-underline-offset:.3em;text-decoration-thickness:1px}
+.sb:hover{text-decoration:underline}
+.sb:focus-visible{outline:1px solid var(--mgn);outline-offset:4px}
+.sb .chv{flex:0 0 auto;width:.7em;height:.5em;color:#b0b0b0;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+.st.open .sb .chv{transform:rotate(180deg)}
+.st .mt{grid-area:mt;text-align:right;white-space:nowrap;padding-left:1rem;transition:opacity .45s ease}
+.st:not(.open) .mt{opacity:0;visibility:hidden}
 .st .mt b{font-weight:700;font-style:italic}
+.dp{grid-area:dp;display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s cubic-bezier(.22,1,.36,1)}
+.dp>div{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s .55s}
+.st.open .dp{grid-template-rows:1fr}
+.st.open .dp>div{visibility:visible;transition:visibility 0s}
+.dp p{margin:.35rem 0 .2rem;white-space:pre-line;color:#05070a;max-width:56rem}
 @media (max-width:760px){
-  .mk{padding-left:16px;padding-right:16px}
-  .st{grid-template-columns:34px minmax(0,1fr);grid-template-areas:"dot dt" "dot bd" "dot mt";row-gap:.15rem}
-  .st .dot{grid-area:dot;align-self:start}.st .dt{grid-area:dt}.st .bd{grid-area:bd}.st .mt{grid-area:mt;text-align:left;padding-left:0;white-space:normal;margin-top:.35rem;font-size:.92em}
-  .st::before{left:16.5px}
+  .st{grid-template-columns:34px minmax(0,1fr);grid-template-areas:"dot dt" "dot ttl" "dot mt" "dot dp";--dc:34px;row-gap:.15rem}
+  .st .dt{padding-top:0}.st .mt{text-align:left;padding-left:0;white-space:normal;margin-top:.2rem;font-size:.92em}
+  .st:not(.open) .mt{display:none}
 }
+@media (prefers-reduced-motion:reduce){.mk-h span::after{animation:none;opacity:0}.dp,.dp>div,.st .mt,.sb .chv{transition:none}}
 
 /* paire livrée : carte et fiche */
 .dl{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);column-gap:clamp(36px,7vw,130px);align-items:center;padding:clamp(34px,8vh,96px) clamp(0px,4.4vw,80px) 0}
@@ -179,14 +194,20 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 .pn{max-width:34rem;padding:1.4rem 0 0;font-size:clamp(14.5px,1.04vw,16.5px);line-height:1.45}
 .pn[hidden]{display:none}
 .pn p+p{margin-top:.8em}
-.fl label{display:block;margin:1.25rem 0 .05rem;font-size:.82em;color:#6d7185}
-.fl input[type=text],.fl input[type=email],.fl textarea{display:block;width:100%;border:0;border-bottom:1px solid #b9bbc8;background:transparent;padding:.5rem 0;font:300 17px/1.35 var(--sans);color:var(--mgn);outline:0;border-radius:0;-webkit-appearance:none;appearance:none}
-.fl textarea{min-height:5.4rem;resize:vertical}
-.fl input:focus,.fl textarea:focus{border-bottom-color:var(--mgn)}
 .fl .opt{display:flex;align-items:center;gap:.6rem;margin:.55rem 0 0;font-size:1em;color:var(--nuit);cursor:pointer}
 .fl .opt input{accent-color:var(--mgn)}
 .fl .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-.fl .btn{margin-top:1.6rem;min-width:13rem}
+.ff{position:relative;margin-top:1.6rem}
+.ff input,.ff textarea{display:block;width:100%;border:0;border-bottom:1px solid #b9bbc8;background:transparent;padding:.5rem 1.7rem .5rem 0;font:300 16px/1.35 var(--sans);color:var(--mgn);outline:0;border-radius:0;-webkit-appearance:none;appearance:none;transition:border-color .3s}
+.ff textarea{min-height:5.6rem;resize:vertical}
+.ff input:focus,.ff textarea:focus{border-bottom-color:var(--mgn)}
+.ff label{position:absolute;left:0;top:.5rem;font:300 16px/1.35 var(--sans);color:#a4a0a3;pointer-events:none;white-space:nowrap;transition:top .25s ease,font-size .25s ease,color .25s ease}
+.ff input:focus~label,.ff input:not(:placeholder-shown)~label,.ff textarea:focus~label,.ff textarea:not(:placeholder-shown)~label{top:-1.05rem;font-size:12px;color:#6d7185}
+.ff .ck{position:absolute;right:0;bottom:.6rem;width:16px;height:16px;border-radius:50%;background:#212c59;opacity:0;transform:scale(.6);transition:opacity .35s ease,transform .45s cubic-bezier(.22,1,.36,1);pointer-events:none}
+.ff .ck svg{position:absolute;inset:0;width:100%;height:100%}
+.ff.ok .ck{opacity:1;transform:none}
+.ff.ta .ck{bottom:auto;top:.6rem}
+.fl .btn{margin-top:1.8rem;min-width:13rem}
 .fs{margin-top:1rem;min-height:1.4em;font-size:.92em;color:var(--mgn)}
 .fs.bad{color:#8a3a3a}
 @media (max-width:900px){
@@ -196,12 +217,13 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 }
 
 /* transfert reçu par e-mail */
-.tf{width:min(526px,100%);margin:clamp(50px,13vh,150px) auto 0;font-size:clamp(15px,1.12vw,18px);line-height:1.35}
+.tf{width:min(526px,100%);margin:clamp(50px,13vh,150px) auto 0;font-size:clamp(15px,1.08vw,17px);line-height:1.5}
 .tf p+p{margin-top:1.1em}
 .tf .id{margin:1.6rem 0 .4rem;padding:.9rem 1rem;border:1px solid var(--mgl);background:#f6f9fe;font-size:.94em}
 .tf .id b{font-weight:400;color:var(--mgn);letter-spacing:.04em}
 .tf .code{margin:1.4rem 0 .6rem;padding:1.1rem 1rem;border:1px solid var(--mgn);text-align:center;font:400 clamp(22px,2.2vw,30px)/1 var(--mono);letter-spacing:.14em;color:var(--mgn);user-select:all}
 @media (prefers-reduced-motion:reduce){
+  .ff label,.ff .ck{transition:none}
   .mg-top,.mg-lead,.mg-res,.rw,.mc-tilt{transition:none}
   .mg-res{transform:none}.rw{opacity:1;transform:none}.mc-tilt{opacity:1;translate:0 0}
   .st.cur .dot::after{animation:none}.mg.busy .mg-box::after{animation:none;transform:scaleX(1)}
@@ -226,6 +248,7 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 
   <main id="main">
     <div class="mg" id="mg">
+      <a class="mg-acc" href="connexion.html" aria-label="Connexion à mon compte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.4" r="3.9"/><path d="M4.4 20.2c.7-4 3.9-6.2 7.6-6.2s6.9 2.2 7.6 6.2"/></svg></a>
       <div class="mg-top">
         <p class="mg-lead" id="mgLead">Vous avez une paire de gants Marchais-Honoré et souhaitez vérifier son authenticité, son origine et sa fiche d’identité.</p>
         <form class="mg-box" id="mgForm" novalidate>
@@ -294,7 +317,7 @@ function qs(o){return Object.keys(o).map(function(k){return encodeURIComponent(k
 /* ---------- données d'exemple (tant que l'adresse du registre n'est pas renseignée) ---------- */
 var DEMO={
  'MHJ-0001':{ok:true,found:true,state:'delivered',ref:'MHJ-0001',flag:'',card:{ref:'MHJ-0001',collection:'MARCHAIS-HONORÉ - COLLECTION JOUVIN',edition:'ÉDITION PREMIÈRE, BURGUNDY',cuir:'CHEVREAU',cuirEn:'KID',coupeDate:'19 NOVEMBRE 2026',coupeDateEn:'NOVEMBER 19, 2026',coupePar:'JC. ERRICO',coutureDate:'22 NOVEMBRE 2026',coutureDateEn:'NOVEMBER 22, 2026',couturePar:'MARIE DAMPIERRE',taille:'8',dateAchat:'6 SEPTEMBRE 2026',proprietaire:'E.R.',ligneId:'ID_O_J_191126'}},
- 'MHJ-0002':{ok:true,found:true,state:'making',ref:'MHJ-0002',prenom:'Isabelle',collection:'MARCHAIS-HONORÉ - COLLECTION JOUVIN',modele:'MARCHAIS-HONORÉ - COLLECTION JOUVIN ÉDITION PREMIÈRE, BURGUNDY',commande:'19 novembre 2026',livraison:'12 décembre 2026',notif:false,etapes:[
+ 'MHJ-0002':{ok:true,found:true,state:'making',ref:'MHJ-0002',collection:'MARCHAIS-HONORÉ - COLLECTION JOUVIN',modele:'MARCHAIS-HONORÉ - COLLECTION JOUVIN ÉDITION PREMIÈRE, BURGUNDY',commande:'19 novembre 2026',notif:false,etapes:[
   {ordre:1,titre:'Sélection du cuir',desc:'Vous avez choisi notre plus belle qualité de cuir et dans une couleur spéciale, c’est une commande unique.\nNotre partenaire italien a été notifié de cette commande.',date:'',artisan:'Partenaire privilégié',lieu:'Bergame, Italie',etat:'current'},
   {ordre:2,titre:'Réception',desc:'Nous réceptionnons votre peau dans nos ateliers.\nAu vu du nombre de commandes spéciales en cours, nous estimons une prise en charge de votre commande prochainement.',date:'19 Nov.',artisan:'',lieu:'Millau, France',etat:'todo'},
   {ordre:3,titre:'Inspection, travail de la peau, découpe',desc:'Votre peau est inspectée et travaillée par notre coupeur.\nLe coupeur examine la peau de chevreau pour repérer ses moindres défauts et orienter le sens d’élasticité.\nIl travaille à la main avec un tranchet, un couteau, un ciseau adapté aux cuirs fins et autres outils de précision.',date:'19 Nov.',artisan:'Jean Serrat',lieu:'Millau, France',etat:'todo'},
@@ -370,18 +393,18 @@ function stepsHtml(steps){
     if(s.artisan&&s.lieu)meta=esc(s.artisan)+' | <b>'+esc(s.lieu)+'</b>';
     else if(s.lieu)meta='<b>'+esc(s.lieu)+'</b>';
     else if(s.artisan)meta=esc(s.artisan);
-    return '<li class="st '+cls[i]+'"><i class="dot" aria-hidden="true"></i><span class="dt">'+esc(s.date||'')+'</span><div class="bd"><h3>'+esc(s.titre)+(cls[i]==='cur'?'<span class="sr"> (étape en cours)</span>':'')+'</h3><p>'+esc(s.desc)+'</p></div><div class="mt">'+meta+'</div></li>';
+    return '<li class="st '+cls[i]+'"><i class="dot" aria-hidden="true"></i><span class="dt">'+esc(s.date||'')+'</span><h3><button type="button" class="sb" id="sh'+i+'" aria-expanded="false" aria-controls="sp'+i+'"><span>'+esc(s.titre)+(cls[i]==='cur'?'<span class="sr"> (étape en cours)</span>':'')+'</span><svg class="chv" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1.2l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h3><div class="mt">'+meta+'</div><div class="dp" id="sp'+i+'" role="region" aria-labelledby="sh'+i+'"><div><p>'+esc(s.desc)+'</p></div></div></li>';
   }).join('');
 }
 function renderMaking(d){
   var c=collName(d.collection);
-  var hi=(d.prenom?esc(d.prenom)+', vous':'Vous')+' avez commandé une paire de gants'+(c?' '+esc(c):'')+(d.commande?' le '+esc(d.commande):'')+'.';
+  var hi='Vous avez commandé une paire de gants'+(c?' '+esc(c):'')+(d.commande?' le '+esc(d.commande):'')+'.';
   put('<section class="mk"><p class="mk-p">'+hi+'</p>'+
    '<p class="mk-p">Nous avons à cœur votre proximité avec nos ateliers et nos artisans. C’est pourquoi nous vous proposons de suivre en direct l’avancée de vos gants et leur arrivée prévue.</p>'+
-   '<p class="mk-p">Nous faisons tout notre possible pour vous livrer dans les temps ; nos standards de qualité et de finition demandent parfois un travail plus long que prévu. Ces délais sont susceptibles d’évoluer.</p>'+
-   (d.livraison?'<p class="mk-p mk-liv">Livraison estimée : <b>'+esc(d.livraison)+'</b>.</p>':'')+
+   '<p class="mk-p">Nous faisons tout notre possible pour vous livrer rapidement. Nos standards de qualité et de finition demandent un travail exigeant : la priorité de nos équipes est de vous livrer un gant d’excellente qualité. Les délais sont susceptibles d’évoluer.</p>'+
    '<label class="chk"><input type="checkbox" id="mgNotif"'+(d.notif?' checked':'')+'><span class="bx" aria-hidden="true"></span><span>Je souhaite être notifié par e-mail de chaque progression de ma paire de gants.</span></label><p class="chk-s" id="mgNotifS" role="status"></p>'+
    '<h2 class="mk-h"><span>Conception de votre gant en cours.</span></h2><ol class="tl">'+stepsHtml(d.etapes||[])+'</ol></section>');
+  $('.tl').addEventListener('click',function(e){var b=e.target.closest('.sb');if(!b)return;var li=b.closest('.st'),o=!li.classList.contains('open');li.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false');});
   var cb=$('#mgNotif'),st=$('#mgNotifS');
   cb.addEventListener('change',function(){
     var want=cb.checked;st.textContent='';
@@ -474,25 +497,33 @@ function renderDelivered(d){
 }
 
 /* ---------- actions : transfert, « j'ai trouvé cette paire », déclaration ---------- */
+var TICK='<span class="ck" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.6 8.3l2.2 2.2 4.6-4.6" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+function ff(id,label,o){o=o||{};
+  var ctl=o.area?'<textarea id="'+id+'" name="'+o.name+'" placeholder=" " maxlength="'+(o.max||120)+'" autocomplete="off"></textarea>':'<input id="'+id+'" name="'+o.name+'" type="'+(o.type||'text')+'" placeholder=" " maxlength="'+(o.max||120)+'" autocomplete="'+(o.ac||'off')+'"'+(o.cap?' autocapitalize="characters"':'')+' spellcheck="false">';
+  return '<div class="ff'+(o.area&&o.v?' ta':'')+'"'+(o.v?' data-v="'+o.v+'"':'')+'>'+ctl+'<label for="'+id+'">'+label+'</label>'+(o.v?TICK:'')+'</div>';
+}
+var EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+function tickOf(box){
+  var v=box.getAttribute('data-v');if(!v)return;
+  var x=box.querySelector('input,textarea').value.trim(),ok=EMAIL_RE.test(x)||(v==='contact'&&/^[\d\s+().-]{8,}$/.test(x)&&x.replace(/\D/g,'').length>=8);
+  box.classList.toggle('ok',ok);
+}
 function wireActions(d){
   var pn=$('#mgPn'),btns=$$('.act-bar button');
   function say(f,msg,bad){var s=$('.fs',f);s.textContent=msg;s.classList.toggle('bad',!!bad);}
   function busy(f,on){var b=$('button[type=submit]',f);b.disabled=on;}
   var PANELS={
     transfer:function(){return '<p>Le transfert se fait en deux temps : vous indiquez l’adresse e-mail du nouveau propriétaire, qui confirme depuis le lien qu’il reçoit. Le lien est valable 48 heures.</p>'+
-      '<form class="fl" data-f="transfer" novalidate><label for="tfS">Votre code secret</label><input id="tfS" name="secret" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24">'+
-      '<label for="tfE">Adresse e-mail du nouveau propriétaire</label><input id="tfE" name="email" type="email" autocomplete="off" maxlength="120"><button class="btn pl" type="submit">Envoyer l’invitation</button><p class="fs" role="status"></p></form>';},
+      '<form class="fl" data-f="transfer" novalidate>'+ff('tfS','Votre code secret',{name:'secret',cap:1,max:24})+ff('tfE','Adresse e-mail du nouveau propriétaire',{name:'email',type:'email',v:'email'})+'<button class="btn pl" type="submit">Envoyer l’invitation</button><p class="fs" role="status"></p></form>';},
     found:function(){return '<p>Vous avez retrouvé cette paire ? Écrivez au propriétaire. Son adresse ne vous sera pas communiquée : nous lui transmettons votre message.</p>'+
-      '<form class="fl" data-f="found" novalidate><label for="fdM">Votre message</label><textarea id="fdM" name="message" maxlength="800"></textarea>'+
-      '<label for="fdC">Pour vous répondre : e-mail ou téléphone</label><input id="fdC" name="contact" type="text" autocomplete="off" maxlength="120">'+
+      '<form class="fl" data-f="found" novalidate>'+ff('fdM','Votre message',{name:'message',area:1,max:800})+ff('fdC','Pour vous répondre : e-mail ou téléphone',{name:'contact',v:'contact'})+
       '<div class="hp" aria-hidden="true"><label>Site web<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>'+
       '<button class="btn pl" type="submit">Envoyer le message</button><p class="fs" role="status"></p></form>';},
     flag:function(){var cur=d.flag;return '<p>Réservé au propriétaire. La mention apparaît sur la fiche de la paire, visible de toute personne qui saisit son numéro.</p>'+
       '<form class="fl" data-f="flag" novalidate><label class="opt"><input type="radio" name="status" value="perdu"'+(cur?'':' checked')+'> Déclarer cette paire perdue</label>'+
       '<label class="opt"><input type="radio" name="status" value="vole"> Déclarer cette paire volée</label>'+
       '<label class="opt"><input type="radio" name="status" value="livre"'+(cur?' checked':'')+'> Indiquer que cette paire est retrouvée</label>'+
-      '<label for="flS">Votre code secret</label><input id="flS" name="secret" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24">'+
-      '<button class="btn pl" type="submit">Valider</button><p class="fs" role="status"></p></form>';}
+      ff('flS','Votre code secret',{name:'secret',cap:1,max:24})+'<button class="btn pl" type="submit">Valider</button><p class="fs" role="status"></p></form>';}
   };
   btns.forEach(function(b){
     b.addEventListener('click',function(){
@@ -500,9 +531,11 @@ function wireActions(d){
       btns.forEach(function(x){x.setAttribute('aria-expanded','false');});
       if(open){pn.hidden=true;pn.innerHTML='';return;}
       b.setAttribute('aria-expanded','true');pn.hidden=false;pn.innerHTML=PANELS[k]();
-      var first=$('input:not([type=radio]):not([tabindex]),textarea',pn);if(first&&!reduce)setTimeout(function(){first.focus({preventScroll:true});},60);
+      var first=$('.ff input,.ff textarea',pn);if(first&&!reduce)setTimeout(function(){first.focus({preventScroll:true});},60);
     });
   });
+  pn.addEventListener('input',function(e){var b=e.target.closest&&e.target.closest('.ff[data-v]');if(b)tickOf(b);});
+  function resetF(f){f.reset();$$('.ff[data-v]',f).forEach(tickOf);}
   pn.addEventListener('submit',function(e){
     e.preventDefault();var f=e.target,k=f.getAttribute('data-f');
     function v(n){var x=f.elements[n];return x?String(x.value||'').trim():'';}
@@ -512,7 +545,7 @@ function wireActions(d){
       busy(f,true);say(f,'');
       call('transfer_request',{ref:d.ref,secret:v('secret'),email:v('email')},true).then(function(r){
         busy(f,false);
-        if(r&&r.ok){f.reset();say(f,'Invitation envoyée. Le transfert sera effectif quand le nouveau propriétaire l’aura acceptée.');}
+        if(r&&r.ok){resetF(f);say(f,'Invitation envoyée. Le transfert sera effectif quand le nouveau propriétaire l’aura acceptée.');}
         else say(f,errMsg(r&&r.error),true);
       }).catch(function(){busy(f,false);say(f,errMsg(''),true);});
     }else if(k==='found'){
@@ -521,7 +554,7 @@ function wireActions(d){
       busy(f,true);say(f,'');
       call('lost_message',{ref:d.ref,message:v('message'),contact:v('contact'),website:v('website')},true).then(function(r){
         busy(f,false);
-        if(r&&r.ok){f.reset();say(f,'Message transmis au propriétaire. Merci.');}
+        if(r&&r.ok){resetF(f);say(f,'Message transmis au propriétaire. Merci.');}
         else say(f,errMsg(r&&r.error),true);
       }).catch(function(){busy(f,false);say(f,errMsg(''),true);});
     }else if(k==='flag'){
@@ -533,7 +566,7 @@ function wireActions(d){
         if(r&&r.ok){
           d.flag=st==='perdu'?'lost':(st==='vole'?'stolen':'');
           $('#mgFlag').textContent=flagText(d.flag);
-          f.reset();say(f,st==='livre'?'La mention a été retirée de la fiche.':'La mention figure désormais sur la fiche.');
+          resetF(f);say(f,st==='livre'?'La mention a été retirée de la fiche.':'La mention figure désormais sur la fiche.');
         }else say(f,errMsg(r&&r.error),true);
       }).catch(function(){busy(f,false);say(f,errMsg(''),true);});
     }
@@ -550,7 +583,7 @@ function renderTransfer(token){
       return;
     }
     put('<div class="tf"><p>Une paire de gants Marchais-Honoré vous est transférée.</p><p class="id">Paire <b>'+esc(r.ref)+'</b><br>'+esc(r.modele)+'</p>'+
-      '<form class="fl" id="tfForm" novalidate><label for="tfP">Prénom</label><input id="tfP" name="prenom" type="text" autocomplete="given-name" maxlength="60"><label for="tfN">Nom</label><input id="tfN" name="nom" type="text" autocomplete="family-name" maxlength="60">'+
+      '<form class="fl" id="tfForm" novalidate>'+ff('tfP','Prénom',{name:'prenom',ac:'given-name',max:60})+ff('tfN','Nom',{name:'nom',ac:'family-name',max:60})+
       '<p class="fs" style="margin-top:1.2rem">Seules vos initiales apparaîtront sur la fiche de la paire.</p><button class="btn pl" type="submit">Accepter cette paire</button><p class="fs" role="status" id="tfS"></p></form></div>');
     $('#tfForm').addEventListener('submit',function(e){
       e.preventDefault();var f=e.target,s=$('#tfS'),p=f.elements.prenom.value.trim(),n=f.elements.nom.value.trim();

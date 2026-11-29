@@ -337,7 +337,7 @@ function put(html){
   requestAnimationFrame(function(){requestAnimationFrame(function(){out.classList.add('on');});});
 }
 function renderError(){
-  put('<div class="er"><p>Nous sommes désolés,<br>il semblerait que le code référence ne soit pas associé à une de nos paires de gants.</p><p>N’hésitez pas à <a href="mailto:'+MAIL+'">contacter nos équipes</a> pour identifier d’où vient cette erreur.</p><p>Ou visitez les pages produit pour découvrir les gants qui pourraient vous convenir.</p><div class="bts"><a class="btn" href="mailto:'+MAIL+'">contacter les équipes</a><a class="btn pl" href="hommes.html">voir les gants</a></div></div>');
+  put('<div class="er"><p>Nous sommes désolés,<br>il semblerait que le code référence ne soit pas associé à une de nos paires de gants.</p><p>N’hésitez pas à <a href="mailto:'+MAIL+'">contacter nos équipes</a> pour identifier d’où vient cette erreur.</p><p>Ou visitez les pages produit pour découvrir les gants qui pourraient vous convenir.</p><div class="bts"><a class="btn" href="mailto:'+MAIL+'">contacter les équipes</a><a class="btn pl" href="femmes.html">voir les gants</a></div></div>');
 }
 function renderDown(busy){
   put('<div class="er"><p>'+(busy?'Trop de recherches successives. Patientez une minute, puis réessayez.':'Le service est momentanément indisponible. Réessayez dans quelques instants.')+'</p><p>Vous pouvez aussi <a href="mailto:'+MAIL+'">écrire à nos équipes</a>.</p></div>');

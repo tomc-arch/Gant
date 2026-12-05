@@ -1,40 +1,52 @@
 User-agent: *
 Allow: /
+Disallow: /prive/
 Disallow: /legal/
 
 # Moteurs de recherche et assistants IA : lecture et citation bienvenues
 User-agent: GPTBot
 Allow: /
+Disallow: /prive/
 
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /prive/
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /prive/
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /prive/
 
 User-agent: Claude-SearchBot
 Allow: /
+Disallow: /prive/
 
 User-agent: Claude-User
 Allow: /
+Disallow: /prive/
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /prive/
 
 User-agent: Perplexity-User
 Allow: /
+Disallow: /prive/
 
 User-agent: Google-Extended
 Allow: /
+Disallow: /prive/
 
 User-agent: Applebot-Extended
 Allow: /
+Disallow: /prive/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /prive/
 Disallow: /legal/
 
 Sitemap: https://xn--marchais-honor-okb.com/sitemap.xml

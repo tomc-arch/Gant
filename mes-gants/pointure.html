@@ -220,7 +220,7 @@ body.pt-imm main{padding-top:0;min-height:0}
 .pt-at .rw{display:flex;justify-content:space-between;gap:1.5rem;border-bottom:1px solid var(--mgl);padding:.42rem 0}
 .pt-at dt{font:400 13px/1.3 var(--sans);color:var(--nuit)}
 .pt-at dd{margin:0;font:400 13px/1.3 var(--mono);color:var(--mgn);text-align:right}
-.pt-at .bts{margin-top:1.3rem}
+.pt-at .bts{margin:.4rem 0 1.1rem}
 .pt-at input[type=file]{display:none}
 @media (prefers-reduced-motion:reduce){
   .pt-resultat.on .pt-num,.pt-resultat.on .pt-trait,.pt-resultat.on .pt-sous,.pt-resultat.on .pt-forme,.pt-resultat.on .bts,.pt-resultat.on .pt-lien,.pt-resultat.on .pt-conf{animation:none}
@@ -353,11 +353,11 @@ body.pt-imm main{padding-top:0;min-height:0}
           <button type="button" class="pt-lien" id="ptRecommencer">Recommencer</button>
           <div class="pt-at" id="ptAtelier" hidden>
             <h3>Atelier — non visible des clients</h3>
-            <dl id="ptMesures"></dl>
             <div class="bts">
               <button type="button" class="btn pl" id="ptPartager">Partager l’enregistrement</button>
               <label class="btn" for="ptFichier">Analyser une vidéo</label>
             </div>
+            <dl id="ptMesures"></dl>
             <input type="file" id="ptFichier" accept="video/*">
           </div>
         </div>
@@ -376,11 +376,11 @@ body.pt-imm main{padding-top:0;min-height:0}
           </div>
           <div class="pt-at" id="ptAtelierEchec" hidden>
             <h3>Atelier — non visible des clients</h3>
-            <dl id="ptMesuresEchec"></dl>
             <div class="bts">
               <button type="button" class="btn pl" id="ptPartagerEchec">Partager l’enregistrement</button>
               <label class="btn" for="ptFichier">Analyser une vidéo</label>
             </div>
+            <dl id="ptMesuresEchec"></dl>
           </div>
         </div>
       </section>

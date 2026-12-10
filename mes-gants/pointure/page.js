@@ -29,23 +29,47 @@ export const CONFIG = {
   },
   contact: 'contact@marchais-honore.com',
   afficherForme: false,            // la forme de la main reste masquée tant qu'elle n'est pas étalonnée
-  cadre: { cx: 0.5, cy: 0.82, l: 0.34 },   // cadre de la carte : centre et largeur, en fractions de l'image
+  cadre: { cx: 0.5, cy: 0.815, l: 0.64, h: 0.27 }, // le cadre où poser la carte : centre, largeur, hauteur (fractions de l'image).
+                                                   // La carte peut y bouger : seul compte qu'elle y reste.
+  carte: 0.34,                     // la carte dessinée dans le cadre, tant qu'elle n'est pas posée (fraction de la largeur)
+  cartouche: {                     // la carte de la Maison, posée à l'écran sur celle du client
+    image: 'pointure/carte.png',
+    tau: 70,                       // lissage du mouvement (ms par étage, trois étages) : un geste brusque se pose en 0,4 s environ
+    fondu: 180,                    // apparition (ms) ; la disparition prend le double
+    marge: 0.05,                   // un peu plus grande que la carte du client, qu'elle recouvre
+    halo: 0.035,                   // halo ivoire au repos (fraction de la longueur de la carte)
+    haloMax: 0.09,                 // halo le plus large, pendant un mouvement rapide
+    flouMax: 0.012,                // flou de la carte pendant un mouvement rapide (fraction de sa longueur) ; nette au repos
+    vitesseFlou: 1.5,              // vitesse (longueurs de carte par seconde) où le flou est à son maximum
+    saut: 0.75,                    // au-delà (longueurs de carte), la carte réapparaît sur place au lieu de glisser
+    voileFlou: 8,                  // carte posée, l'intérieur du cadre est flouté dans la vidéo (px CSS) : la vraie carte n'y est jamais lisible
+    voileMarge: 0.04,              // le voile déborde un peu du cadre (fraction de la largeur), bords fondus
+  },
+  eclairage: {                     // la lampe du téléphone, quand la pièce est trop sombre (valeurs provisoires, à étalonner)
+    lumaMin: 80,                   // luminosité moyenne de l'image (0-255) : en dessous, l'exposition automatique est à bout
+    bruitMax: 3.0,                 // grain de l'image sur ses zones planes (niveaux, image de 720 px) : au-delà, la sensibilité est poussée
+    mesures: 10,                   // relevés avant de décider (un tous les 3 images : une seconde environ)
+    attente: 1500,                 // après l'allumage, temps laissé à l'exposition pour se régler (ms)
+  },
   main: { x0: 0.06, x1: 0.86, cy: 0.42 },  // silhouette guide de la main (main gauche ; miroir pour la droite)
   dureeMax: 90000,                 // au-delà, on propose de parler à un gantier
 };
 if (ATELIER && params.get('cadre')) {
-  const [cx, cy, l] = params.get('cadre').split(',').map(Number);
-  if (cx > 0 && cy > 0 && l > 0) CONFIG.cadre = { cx, cy, l };
+  const [cx, cy, l, h] = params.get('cadre').split(',').map(Number);
+  if (cx > 0 && cy > 0 && l > 0) CONFIG.cadre = { cx, cy, l, h: h > 0 ? h : CONFIG.cadre.h };
 }
+// atelier : ?lampe=1 l'allume d'emblée, ?lampe=0 ne l'allume jamais (pour comparer)
+const LAMPE_FORCEE = ATELIER && params.has('lampe') ? params.get('lampe') === '1' : null;
 
 /* Silhouette d'une main gauche à plat, doigts vers la droite, pouce écarté vers le bas (100 × 65 unités) :
    le tracé est celui de l'illustration de l'accueil (#ptFigMain). */
 let MAIN_D = '';
 
 const TEXTES = {
-  carte: ['Posez la carte à plat dans le cadre.', 'Montez ou descendez le téléphone pour qu’elle le remplisse.'],
-  'carte-tenir': ['La carte est en place.', 'Gardez le téléphone immobile un instant.'],
-  'carte-perdue': ['Gardez la carte dans l’image.', 'Elle sert d’étalon pendant tout le geste.'],
+  carte: ['Posez la carte à plat dans le cadre.', 'Le téléphone à une trentaine de centimètres au-dessus.'],
+  'carte-tenir': ['La carte est en place.', 'Le téléphone peut bouger un peu : gardez-la dans le cadre.'],
+  'carte-perdue': ['Gardez la carte dans le cadre.', 'Elle sert d’étalon pendant tout le geste.'],
+  lampe: ['La lampe du téléphone s’allume.', 'La pièce est un peu sombre : elle éclaire la table.'],
   main: ['Posez la main à plat, au-dessus de la carte.', 'Suivez la silhouette : doigts serrés, pouce bien écarté.'],
   pouce: ['Écartez bien le pouce.', 'Les autres doigts restent serrés.'],
   immobile: ['Ne bougez plus…', 'La main est en place.'],
@@ -66,7 +90,9 @@ const RAISONS = {
   geste: 'Le geste n’a pas été vu en entier. Faites rouler la main lentement sur le petit doigt, jusqu’à poser le dos de la main sur la table, sans quitter l’image.',
   mesure: 'Les relevés ne concordent pas assez pour vous donner une pointure sûre. Une table unie et plus sombre, et une lumière plus franche, aident beaucoup.',
   duree: 'Le relevé a pris trop de temps. Vous pouvez recommencer, ou demander conseil à un gantier.',
+  arret: 'Le relevé a été interrompu.',
 };
+const GARDE = { lampe: 2400 };      // durée minimale d'affichage de certaines consignes (ms)
 
 const $ = (s) => document.querySelector(s);
 const ui = {
@@ -83,8 +109,10 @@ const ui = {
 
 let modele = null, flux = null, actif = false, seance = null, main = 'droite', premiere = true;
 let trait = null, ctxT = null, petit = null, ctxP = null, memoire = null;
-let guidePx = null, dernierGuide = 0, debut = 0, nImages = 0, tPrec = 0, ips = 0, tCalcul = 0;
-let lumiere = 255, verrou = null, source = 'camera';
+let zonePx = null, cartePx = null, dimVideo = [0, 0], debut = 0, nImages = 0, tPrec = 0, ips = 0, tCalcul = 0;
+let lumiere = 255, bruit = 0, verrou = null, source = 'camera';
+let lampe = { possible: false, allumee: false, demande: false, depuis: 0, erreur: null };
+let releves = { l: [], b: [] }, piste = null;
 let affiche = { code: null, depuis: 0 };
 let enreg = { rec: null, morceaux: [], blob: null, type: '', ext: '' };
 let journal = [];
@@ -114,8 +142,8 @@ function consigne(code, force = false) {
   if (!code || !TEXTES[code]) return;
   const t = performance.now();
   if (code === affiche.code) return;
-  // une consigne reste lisible au moins 1,1 s, sauf changement d'étape
-  if (!force && t - affiche.depuis < 1100) return;
+  // une consigne reste lisible au moins 1,1 s (certaines plus), sauf changement d'étape
+  if (!force && t - affiche.depuis < (GARDE[affiche.code] || 1100)) return;
   affiche = { code, depuis: t };
   const [a, b] = TEXTES[code];
   ui.panneau.classList.add('va');
@@ -136,6 +164,7 @@ function vibrer(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch 
 /* ---------------------------------------------------------------------------------------------- */
 
 function preparerModele() {
+  chargerCarteMH();
   if (modele) return Promise.resolve(modele);
   if (window.__ptEssai) return Promise.resolve(modele = window.__ptEssai);   // essais automatiques uniquement
   if (!prepa) prepa = (async () => {
@@ -156,6 +185,62 @@ async function demarrerCamera() {
   ui.video.srcObject = flux;
   await ui.video.play();
   if (!ui.video.videoWidth) await new Promise(r => ui.video.addEventListener('loadedmetadata', r, { once: true }));
+  // la lampe : disponible si l'appareil le dit (Chrome sur Android, Safari récent sur iPhone)
+  const p = flux.getVideoTracks()[0]; let caps = {};
+  try { caps = (p.getCapabilities && p.getCapabilities()) || {}; } catch (e) { /* rien */ }
+  piste = { capacites: caps, reglages: p.getSettings ? p.getSettings() : {} };
+  lampe = { possible: caps.torch === true || (Array.isArray(caps.torch) && caps.torch.includes(true)), allumee: false, demande: false, depuis: 0, erreur: null };
+  releves = { l: [], b: [] };
+  if (LAMPE_FORCEE === true) allumerLampe();
+}
+
+/** Allume la lampe du téléphone ; on ne l'éteint plus avant la fin (la caméra arrêtée l'éteint). */
+async function allumerLampe() {
+  const p = flux && flux.getVideoTracks()[0]; if (!p || lampe.demande) return;
+  lampe.demande = true;
+  try {
+    await p.applyConstraints({ advanced: [{ torch: true }] });
+    lampe.allumee = true; lampe.depuis = performance.now(); releves = { l: [], b: [] };
+    consigne('lampe', true); vibrer(8);
+  } catch (e) { lampe.possible = false; lampe.erreur = String((e && e.name) || e); }
+}
+
+/**
+ * La lumière de la pièce, estimée sur l'image : l'exposition automatique ramène toujours l'image vers
+ * une luminosité moyenne ; quand la pièce est trop sombre, elle n'y parvient plus (luminosité basse) ou
+ * pousse la sensibilité (l'image grésille). Le grésillement est mesuré sur les zones les plus planes de
+ * l'image (blocs de 16 px), pour ne pas le confondre avec le grain d'une table en bois.
+ * Rend le code de consigne à afficher ('lampe', 'lumiere') ou null.
+ */
+function eclairer(etape) {
+  if (source !== 'camera') return null;
+  const E = CONFIG.eclairage;
+  releves.l.push(lumiere); releves.b.push(bruit);
+  if (releves.l.length > 12) { releves.l.shift(); releves.b.shift(); }
+  if (releves.l.length < E.mesures) return null;
+  const sombre = M.mediane(releves.l) < E.lumaMin || M.mediane(releves.b) > E.bruitMax;
+  const avant = etape === 'carte' || etape === 'main';          // jamais pendant le geste
+  if (!sombre || !avant) return null;
+  if (lampe.possible && !lampe.demande && LAMPE_FORCEE !== false) { allumerLampe(); return null; }
+  if (lampe.demande && !lampe.allumee && !lampe.erreur) return null;      // allumage en cours
+  if (lampe.allumee && performance.now() - lampe.depuis < E.attente) return null;
+  return 'lumiere';
+}
+
+function mesurerLumiere(img) {
+  const d = img.data, w = img.w, h = img.h, W4 = w << 2, blocs = []; let s = 0, n = 0;
+  for (let by = 8; by + 16 < h - 8; by += 16) for (let bx = 8; bx + 16 < w - 8; bx += 16) {
+    let a = 0, m = 0, k = 0;
+    for (let y = by; y < by + 16; y += 2) for (let x = bx; x < bx + 16; x += 2) {
+      const i = (y * w + x) << 2, g = d[i + 1];
+      a += Math.abs(4 * g - d[i - 3] - d[i + 5] - d[i + 1 - W4] - d[i + 1 + W4]); m += g; k++;
+    }
+    m /= k; s += m; n++;
+    if (m > 18 && m < 235) blocs.push(a / k / 4);      // ni noir bouché ni blanc brûlé
+  }
+  blocs.sort((x, y) => x - y);
+  // |laplacien| moyen d'un bruit gaussien σ : 0,89 σ ; on prend les blocs les plus plans (10e centile)
+  return { luma: s / n, bruit: blocs.length ? blocs[Math.floor(0.1 * blocs.length)] / 0.89 : 0 };
 }
 
 function arreterCamera() {
@@ -175,14 +260,17 @@ function preparerImages() {
   ctxP = petit.getContext('2d', { willReadFrequently: true });
   memoire = new Float32Array(petit.width * petit.height);
   ui.vue.style.setProperty('--ar', (vw / vh).toFixed(4));
-  const c = CONFIG.cadre, l = c.l * Math.min(W, H), h = l / (M.CARTE.L / M.CARTE.l);
-  const x0 = c.cx * W - l / 2, y0 = c.cy * H - h / 2;
-  guidePx = [[x0, y0], [x0 + l, y0], [x0 + l, y0 + h], [x0, y0 + h]];
+  const c = CONFIG.cadre;
+  zonePx = [(c.cx - c.l / 2) * W, (c.cy - c.h / 2) * H, (c.cx + c.l / 2) * W, (c.cy + c.h / 2) * H];
+  const l = CONFIG.carte * Math.min(W, H), h = l / (M.CARTE.L / M.CARTE.l), x0 = c.cx * W - l / 2, y0 = c.cy * H - h / 2;
+  cartePx = [[x0, y0], [x0 + l, y0], [x0 + l, y0 + h], [x0, y0 + h]];
+  dimVideo = [vw, vh];
   dimensionnerCalque();
 }
 function dimensionnerCalque() {
   const r = ui.vue.getBoundingClientRect(), d = Math.min(3, window.devicePixelRatio || 1);
   ui.calque.width = Math.round(r.width * d); ui.calque.height = Math.round(r.height * d);
+  dCalque = r.width ? ui.calque.width / r.width : d;
 }
 addEventListener('resize', () => { if (trait) dimensionnerCalque(); });
 
@@ -208,9 +296,12 @@ function lancer() {
   journal = []; nImages = 0; debut = performance.now(); tPrec = 0; affiche = { code: null, depuis: 0 };
   ui.attente.hidden = true;
   ui.diag.hidden = !ATELIER;
-  actif = true;
+  actif = true; carton = null; scene = null;
+  if (mh) { mh.cache = {}; mh.w = 0; mh.el.style.opacity = '0'; }
+  if (voile) { voile.cache = {}; voile.cle = ''; voile.a = 0; voile.el.style.opacity = '0'; }
   consigne('carte', true);
   planifier();
+  lancerPeinture();
 }
 
 function planifier() {
@@ -229,6 +320,8 @@ function boucle(maintenant, meta) {
 let etapePrec = 'carte';
 function traiter(t) {
   const t0 = performance.now();
+  // l'image de la caméra a changé de taille (cela arrive quand on allume la lampe) : on repart du cadre
+  if (ui.video.videoWidth !== dimVideo[0] || ui.video.videoHeight !== dimVideo[1]) { preparerImages(); seance.carte = null; }
   const W = trait.width, H = trait.height;
   ctxT.drawImage(ui.video, 0, 0, W, H);
   let r = null;
@@ -236,10 +329,10 @@ function traiter(t) {
   let lm = null, lmn = null;
   if (r && r.landmarks && r.landmarks.length) { lmn = r.landmarks[0]; lm = lmn.map(p => [p.x * W, p.y * H, p.z * W]); }
   const img = { w: W, h: H, data: ctxT.getImageData(0, 0, W, H).data };
-  if (nImages % 15 === 0) lumiere = luminance(img);
-  // le cadre ne sert qu'à trouver la carte : recherche large au plus toutes les 250 ms
-  const g = !seance.carte && t - dernierGuide > 250 ? (dernierGuide = t, guidePx) : null;
-  const etat = seance.image(img, lm, t, g);
+  let codeLumiere = null;
+  if (nImages % 3 === 0) { const l = mesurerLumiere(img); lumiere = l.luma; bruit = l.bruit; codeLumiere = eclairer(seance.etape); }
+  else if (affiche.code === 'lumiere') codeLumiere = 'lumiere';
+  const etat = seance.image(img, lm, t, zonePx);
   nImages++;
   const dt = t - tPrec; if (tPrec && dt > 0) ips = 0.9 * ips + 0.1 * (1000 / dt); tPrec = t;
   tCalcul = 0.9 * tCalcul + 0.1 * (performance.now() - t0);
@@ -248,21 +341,25 @@ function traiter(t) {
   const e = etapes(etat.etape);
   if (e !== etapePrec) { vibrer(12); etapePrec = e; }
   let code = etat.conseil;
-  if (lumiere < 50 && (etat.etape === 'carte' || etat.etape === 'main')) code = 'lumiere';
+  if (codeLumiere && (etat.etape === 'carte' || etat.etape === 'main')) code = codeLumiere;
   consigne(code, code === 'rouler' || code === 'termine' || code === 'immobile' || code === 'fin');
   ui.prog.classList.toggle('on', etat.etape === 'roulis' || etat.etape === 'fin' || etat.etape === 'termine');
   ui.prog.style.setProperty('--p', (100 * etat.progression).toFixed(1) + '%');
 
-  dessiner(etat, lm, img);
+  composer(etat, lm, img);
   if (ATELIER) { diagnostic(etat); noter(t, lmn, r, etat); }
   if (etat.etape === 'termine') { vibrer([10, 60, 10]); finir(); return; }
-  if (performance.now() - debut > CONFIG.dureeMax && source === 'camera') { actif = false; arreterCamera(); arreterEnregistrement(); echec('duree'); }
+  if (performance.now() - debut > CONFIG.dureeMax && source === 'camera') interrompre('duree');
 }
 
-function luminance(img) {
-  const d = img.data; let s = 0, n = 0;
-  for (let y = 8; y < img.h; y += 24) for (let x = 8; x < img.w; x += 24) { const i = (y * img.w + x) * 4; s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
-  return s / n;
+/** Arrête le relevé en cours. À l'atelier, on garde toujours de quoi comprendre ce qui s'est passé. */
+async function interrompre(raison) {
+  actif = false; arreterCamera();
+  await arreterEnregistrement();
+  ui.video.pause();
+  if (raison === 'arret' && !ATELIER) return ecran('accueil');
+  dernierResultat = { ok: false, raison, atelier: seance ? { bilan: seance.bilan() } : {} };
+  echec(raison, dernierResultat);
 }
 
 async function finir() {
@@ -326,7 +423,7 @@ function echec(raison, res) {
   ui.raison.textContent = RAISONS[raison] || RAISONS.mesure;
   majGantier(null);
   ecran('echec');
-  if (ATELIER && res) atelier(res, '#ptAtelierEchec', '#ptMesuresEchec');
+  if (ATELIER) atelier(res || { ok: false, raison, atelier: seance ? { bilan: seance.bilan() } : {} }, '#ptAtelierEchec', '#ptMesuresEchec');
 }
 
 function recommencer() {
@@ -335,59 +432,215 @@ function recommencer() {
 }
 
 /* ---------------------------------------------------------------------------------------------- */
-/* Le calque : cadre de la carte, cartouche, silhouette guide, contour de la main                  */
+/* Le calque : cadre de la carte, carte de la Maison, silhouette guide, contour de la main         */
 /* ---------------------------------------------------------------------------------------------- */
 
 const IVOIRE = '#f8f7f4', NUIT = '#212c59';
 let pathMain = null;
+let scene = null;          // ce que l'analyse de la dernière image a trouvé, repeint à chaque rafraîchissement de l'écran
+let peinture = 0;          // la boucle de dessin, au rythme de l'écran (et non à celui de l'analyse)
+let dCalque = 1;           // pixels du calque par pixel CSS
 
-function dessiner(etat, lm, img) {
-  const c = ui.calque, ctx = c.getContext('2d');
-  const k = c.width / trait.width, d = c.width / (ui.vue.getBoundingClientRect().width || c.width);
+/** Après chaque image analysée : on garde le contour de la main. Le dessin, lui, suit l'écran. */
+function composer(etat, lm, img) {
+  let P = null;
+  if (lm) P = calculerContour(lm, img, etat);
+  else if (memoire) memoire.fill(0);
+  scene = { etat, P, silhouette: !lm && etat.etape === 'main' };
+}
+
+function lancerPeinture() { if (!peinture) peinture = requestAnimationFrame(peindre); }
+
+function peindre(maintenant) {
+  if (!actif) { peinture = 0; return; }
+  peinture = requestAnimationFrame(peindre);
+  if (!trait || !seance || !zonePx) return;
+  const c = ui.calque, ctx = c.getContext('2d'), f = fond().getContext('2d');
+  const k = c.width / trait.width, d = dCalque;
+  f.clearRect(0, 0, c.width, c.height);
+  cadre(f, k, d, seance.carteVue, !seance.carte || seance.horsCadre >= 8);
+  carteMaison(k, d, maintenant);
   ctx.clearRect(0, 0, c.width, c.height);
-  if (seance.carte) cartouche(ctx, seance.carte, k, d);
-  else cadre(ctx, k, d);
-  if (!lm && etat.etape === 'main') silhouette(ctx, k, d, 0.85);
-  if (lm) contour(ctx, lm, img, etat, k, d);
-  else memoire && memoire.fill(0);
+  if (scene && scene.silhouette) silhouette(ctx, k, d, 0.85);
+  if (scene && scene.P) tracerContour(ctx, scene.P, k, d);
 }
 
-function cadre(ctx, k, d) {
-  const g = guidePx.map(p => [p[0] * k, p[1] * k]);
-  const ph = 0.55 + 0.45 * Math.sin(performance.now() / 420);
+/** Sous la carte de la Maison : le cadre en piqûre. Au-dessus : la silhouette et le contour de la main. */
+function fond() {
+  if (!ui.fond) { ui.fond = document.createElement('canvas'); ui.fond.setAttribute('aria-hidden', 'true'); ui.vue.insertBefore(ui.fond, ui.calque); }
+  if (ui.fond.width !== ui.calque.width || ui.fond.height !== ui.calque.height) { ui.fond.width = ui.calque.width; ui.fond.height = ui.calque.height; }
+  return ui.fond;
+}
+
+/**
+ * Le cadre où garder la carte, en piqûre. Tant que la carte n'est pas posée, une carte dessinée au centre
+ * montre quoi y mettre. Ensuite le cadre s'efface à demi ; il revient si la carte en sort ou se perd.
+ */
+function cadre(ctx, k, d, vue, alerte) {
+  const z = zonePx.map(v => v * k), ph = 0.55 + 0.45 * Math.sin(performance.now() / 420);
+  const q = [[z[0], z[1]], [z[2], z[1]], [z[2], z[3]], [z[0], z[3]]];
   ctx.save();
-  ctx.lineWidth = 1.4 * d; ctx.setLineDash([7 * d, 5 * d]); ctx.strokeStyle = `rgba(248,247,244,${0.55 + 0.4 * ph})`;
   ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 6 * d;
-  arrondi(ctx, g, 6 * d); ctx.stroke();
-  ctx.setLineDash([]); ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(248,247,244,.82)'; ctx.font = `400 ${10.5 * d}px "Helvetica Neue",Helvetica,Arial,sans-serif`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  espace(ctx, 'CARTE', (g[0][0] + g[2][0]) / 2, (g[0][1] + g[2][1]) / 2, 1.6 * d);
+  ctx.lineWidth = 1.4 * d; ctx.setLineDash([7 * d, 5 * d]);
+  ctx.strokeStyle = `rgba(248,247,244,${!vue || alerte ? 0.55 + 0.4 * ph : 0.38})`;
+  arrondi(ctx, q, 10 * d); ctx.stroke();
+  ctx.setLineDash([]);
+  if (!vue) {
+    const g = cartePx.map(p => [p[0] * k, p[1] * k]);
+    ctx.lineWidth = 1 * d; ctx.strokeStyle = `rgba(248,247,244,${0.35 + 0.25 * ph})`;
+    arrondi(ctx, g, 6 * d); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(248,247,244,.82)'; ctx.font = `400 ${10.5 * d}px "Helvetica Neue",Helvetica,Arial,sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    espace(ctx, 'CARTE', (g[0][0] + g[2][0]) / 2, (g[0][1] + g[2][1]) / 2, 1.6 * d);
+  }
   ctx.restore();
 }
 
-/** Masque la carte sous un cartouche ivoire, piqué, au monogramme de la maison. */
-function cartouche(ctx, carte, k, d) {
-  const rep = carte.rep, m = 2.2;
-  const q = [[-m, -m], [rep.W + m, -m], [rep.W + m, rep.H + m], [-m, rep.H + m]].map(p => M.appliquer(rep.mm2px, p[0], p[1])).map(p => [p[0] * k, p[1] * k]);
-  const i = 4.2;
-  const qi = [[i, i], [rep.W - i, i], [rep.W - i, rep.H - i], [i, rep.H - i]].map(p => M.appliquer(rep.mm2px, p[0], p[1])).map(p => [p[0] * k, p[1] * k]);
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = 10 * d; ctx.shadowOffsetY = 2 * d;
-  ctx.fillStyle = IVOIRE; arrondi(ctx, q, 5 * d); ctx.fill();
-  ctx.shadowColor = 'transparent';
-  ctx.strokeStyle = 'rgba(33,44,89,.55)'; ctx.lineWidth = 0.9 * d; ctx.setLineDash([3.2 * d, 2.6 * d]);
-  arrondi(ctx, qi, 3 * d); ctx.stroke(); ctx.setLineDash([]);
-  // monogramme, dans le sens de la longueur de la carte
-  const c0 = M.appliquer(rep.mm2px, rep.W / 2, rep.H / 2), long = rep.W >= rep.H;
-  const a = M.appliquer(rep.mm2px, long ? rep.W / 2 + 10 : rep.W / 2, long ? rep.H / 2 : rep.H / 2 + 10);
-  let ang = Math.atan2(a[1] - c0[1], a[0] - c0[0]); if (Math.cos(ang) < 0) ang += Math.PI;
-  const tailleMm = 9, px = Math.hypot(a[0] - c0[0], a[1] - c0[1]) / 10 * tailleMm * k;
-  ctx.translate(c0[0] * k, c0[1] * k); ctx.rotate(ang);
-  ctx.fillStyle = NUIT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `400 ${px}px Charter,"Iowan Old Style",Georgia,serif`;
-  espace(ctx, 'M·H', 0, 0, px * 0.08);
-  ctx.restore();
+/* La carte de la Maison, posée à l'écran sur celle du client.
+ * Elle ne saute jamais d'une position à l'autre : elle suit la carte détectée à travers trois lissages
+ * successifs. Le mouvement démarre en douceur et se pose en douceur (0,4 s environ), qu'il s'agisse d'un
+ * geste brusque ou d'un tremblement. Pendant qu'elle glisse, elle se floute un peu et son halo ivoire
+ * s'élargit un peu. La vraie carte, qui la précède d'un instant, est floutée dans la vidéo (le voile) : ce qui
+ * dépasse n'est qu'un blanc doux, illisible.
+ * C'est une image posée sur la vue, mise en perspective par le navigateur : nette, sans couture.
+ * Ce n'est que de l'affichage : la mesure utilise la position exacte de la carte à chaque image. */
+
+let carton = null, mh = null;
+// Essais hors ligne seulement : le simulateur lit la position affichée et la position détectée.
+if (window.__ptEssai) window.__ptEssai.carton = () => carton && carton.e && carton.cible ? { aff: centreQ(carton.e[2]), cible: centreQ(carton.cible), a: carton.a, vit: carton.vit, n: nImages, z: 0, vn: 0 } : null;
+
+function chargerCarteMH() { if (!chargerCarteMH.fait) { chargerCarteMH.fait = true; new Image().src = CONFIG.cartouche.image; } }
+
+function preparerCarteMH() {
+  if (mh) return mh;
+  const el = document.createElement('div'), halo = document.createElement('i'), carte = document.createElement('b');
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none;opacity:0;will-change:transform,opacity';
+  halo.style.cssText = 'position:absolute;display:block;background:rgba(248,247,244,.78)';
+  carte.style.cssText = `position:absolute;left:0;top:0;right:0;bottom:0;display:block;background:#01002a url("${CONFIG.cartouche.image}") center/100% 100% no-repeat`;
+  el.append(halo, carte);
+  ui.vue.insertBefore(el, ui.calque);
+  mh = { el, halo, carte, w: 0, h: 0, cache: {} };
+  return mh;
+}
+function style(e, cle, prop, v) { if (mh.cache[cle] !== v) { mh.cache[cle] = v; e.style[prop] = v; } }
+
+const centreQ = (q) => [(q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4];
+const grandCote = (q) => Math.max(...[0, 1, 2, 3].map(i => Math.hypot(q[(i + 1) % 4][0] - q[i][0], q[(i + 1) % 4][1] - q[i][1])));
+const copieQ = (q) => q.map(p => [p[0], p[1]]);
+
+/** Remet les coins dans l'ordre de la référence (la détection peut les numéroter autrement d'une image à l'autre). */
+function aligner(q, ref) {
+  let best = null, bs = Infinity;
+  for (const sens of [1, -1]) for (let r = 0; r < 4; r++) {
+    let s = 0; const o = [];
+    for (let i = 0; i < 4; i++) { const p = q[((r + sens * i) % 4 + 4) % 4]; o.push([p[0], p[1]]); s += (p[0] - ref[i][0]) ** 2 + (p[1] - ref[i][1]) ** 2; }
+    if (s < bs) { bs = s; best = o; }
+  }
+  return best;
+}
+
+/** Quel coin de la carte reçoit chaque coin de l'image : dans le sens de la longueur, à l'endroit, jamais en miroir. */
+function orienter(q) {
+  let aire = 0;
+  for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; aire += a[0] * b[1] - b[0] * a[1]; }
+  const sens = aire > 0 ? 1 : -1; let best = [0, 1, 2, 3], bs = -Infinity;
+  for (let o = 0; o < 4; o++) {
+    const idx = [0, 1, 2, 3].map(i => ((o + sens * i) % 4 + 4) % 4);
+    const tl = q[idx[0]], tr = q[idx[1]], bl = q[idx[3]];
+    const l = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]) || 1, h = Math.hypot(bl[0] - tl[0], bl[1] - tl[1]) || 1;
+    if (l < h) continue;
+    const s = (tr[0] - tl[0]) / l + 0.5 * (bl[1] - tl[1]) / h;
+    if (s > bs) { bs = s; best = idx; }
+  }
+  return best;
+}
+
+/** Le voile : une fois la carte posée, l'intérieur du cadre est légèrement flouté dans la vidéo. La vraie carte
+ *  n'y est jamais nette, même un instant après un à-coup, avant d'être retrouvée : ce qui dépasse de la carte
+ *  de la Maison n'est qu'un blanc doux, illisible. Les bords du voile sont fondus ; le cadre en piqûre reste net. */
+let voile = null;
+function preparerVoile() {
+  if (voile) return voile;
+  const el = document.createElement('div'), f = CONFIG.cartouche.voileFlou;
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = `position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;opacity:0;-webkit-backdrop-filter:blur(${f}px);backdrop-filter:blur(${f}px);-webkit-mask-composite:source-in;mask-composite:intersect;will-change:opacity`;
+  ui.vue.insertBefore(el, ui.video.nextSibling);
+  voile = { el, a: 0, t: 0, cle: '', cache: {} };
+  return voile;
+}
+function styleV(cle, prop, v) { if (voile.cache[cle] !== v) { voile.cache[cle] = v; voile.el.style[prop] = v; } }
+
+function voileCadre(s, maintenant) {
+  const v = preparerVoile(), dt = Math.min(0.05, Math.max(0, (maintenant - v.t) / 1000)); v.t = maintenant;
+  const but = seance.carteVue ? 1 : 0;
+  v.a += (but - v.a) * (1 - Math.exp(-dt / 0.3));
+  if (v.a < 0.01) return styleV('op', 'opacity', '0');
+  const z = zonePx.map(x => x * s), m = CONFIG.cartouche.voileMarge * trait.width * s;
+  const box = [z[0] - m, z[1] - m, z[2] - z[0] + 2 * m, z[3] - z[1] + 2 * m].map(x => Math.round(x));
+  const cle = box.join(',');
+  if (v.cle !== cle) {
+    v.cle = cle;
+    const f = (1.6 * m).toFixed(1);
+    const mq = `linear-gradient(to right,transparent,#000 ${f}px,#000 calc(100% - ${f}px),transparent),linear-gradient(to bottom,transparent,#000 ${f}px,#000 calc(100% - ${f}px),transparent)`;
+    styleV('x', 'left', box[0] + 'px'); styleV('y', 'top', box[1] + 'px'); styleV('w', 'width', box[2] + 'px'); styleV('h', 'height', box[3] + 'px');
+    styleV('m1', 'webkitMaskImage', mq); styleV('m2', 'maskImage', mq);
+  }
+  styleV('op', 'opacity', v.a.toFixed(3));
+}
+
+function rapprocher(q, but, a) { for (let i = 0; i < 4; i++) { q[i][0] += (but[i][0] - q[i][0]) * a; q[i][1] += (but[i][1] - q[i][1]) * a; } }
+
+function carteMaison(k, d, maintenant) {
+  voileCadre(k / d, maintenant);
+  const C = CONFIG.cartouche, brut = seance.carte ? seance.carte.coins : null, m = preparerCarteMH();
+  if (!carton) carton = { e: null, cible: null, a: 0, t: maintenant, ordre: null, vit: 0, neuf: false };
+  // après un moment où le téléphone a été occupé, on reprend le mouvement là où il était, sans rattraper d'un bond
+  const dt = Math.min(0.034, Math.max(0, (maintenant - carton.t) / 1000)); carton.t = maintenant;
+  if (brut) {
+    if (!carton.e || carton.a < 0.03 || Math.hypot(...[0, 1].map(j => centreQ(carton.e[2])[j] - centreQ(brut)[j])) > C.saut * grandCote(brut)) {
+      const q = copieQ(brut);
+      carton.e = [copieQ(q), copieQ(q), copieQ(q)]; carton.cible = q; carton.ordre = orienter(q); carton.vit = 0; carton.neuf = true;
+    } else carton.cible = aligner(brut, carton.cible);
+  }
+  if (!carton.e) return style(m.el, 'op', 'opacity', '0');
+  // trois lissages à la suite : le mouvement prend de l'élan, puis se pose
+  const al = 1 - Math.exp(-dt * 1000 / C.tau), q = carton.e[2], c0 = centreQ(q);
+  rapprocher(carton.e[0], carton.cible, al); rapprocher(carton.e[1], carton.e[0], al); rapprocher(q, carton.e[1], al);
+  if (dt > 0) { const c1 = centreQ(q); carton.vit += (Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) / dt - carton.vit) * Math.min(1, dt / 0.08); }
+  // apparition, disparition
+  const but = brut ? 1 : 0;
+  carton.a += (but - carton.a) * (1 - Math.exp(-dt * 1000 / (but ? C.fondu : 2 * C.fondu)));
+  if (carton.a < 0.01) { if (!brut) carton.e = null; return style(m.el, 'op', 'opacity', '0'); }
+
+  const s = k / d;                                                    // px de l'image analysée → px CSS de la vue
+  const Q = carton.ordre.map(i => [q[i][0] * s, q[i][1] * s]), L = grandCote(Q), g = C.marge / 2;
+  if (carton.neuf || !m.w) {                                          // la taille de l'image suit celle de la carte à l'écran
+    m.w = Math.max(40, Math.round(L * (1 + 2 * g))); m.h = Math.round(m.w * M.CARTE.l / M.CARTE.L); carton.neuf = false;
+    style(m.el, 'w', 'width', m.w + 'px'); style(m.el, 'h', 'height', m.h + 'px');
+    style(m.carte, 'r', 'borderRadius', (0.029 * m.w).toFixed(2) + 'px');
+  }
+  const Hc = M.homographie([[0, 0], [1, 0], [1, 1], [0, 1]], Q);
+  if (!Hc) return;
+  const E = [[-g, -g], [1 + g, -g], [1 + g, 1 + g], [-g, 1 + g]].map(p => M.appliquer(Hc, p[0], p[1]));
+  const H = M.homographie([[0, 0], [m.w, 0], [m.w, m.h], [0, m.h]], E);
+  if (!H) return;
+  style(m.el, 't', 'transform', `matrix3d(${H[0]},${H[3]},0,${H[6]},${H[1]},${H[4]},0,${H[7]},0,0,1,0,${H[2]},${H[5]},0,${H[8]})`);
+  style(m.el, 'op', 'opacity', carton.a.toFixed(3));
+
+  // le halo : un blanc ivoire, flou, qui déborde de la carte ; il s'élargit quand elle est en retard
+  const sl = L * (1 + 2 * g) / m.w;                                   // px CSS par px de l'image
+  const retard = Math.max(...[0, 1, 2, 3].map(i => Math.hypot(q[i][0] - carton.cible[i][0], q[i][1] - carton.cible[i][1]))) * s;
+  const ext = Math.min(0.03 * L, 0.25 * retard) / sl, fh = Math.min(C.haloMax * L, C.halo * L + 0.4 * retard) / sl;
+  const e = (-ext).toFixed(1) + 'px';
+  style(m.halo, 'hl', 'left', e); style(m.halo, 'ht', 'top', e); style(m.halo, 'hr', 'right', e); style(m.halo, 'hb', 'bottom', e);
+  style(m.halo, 'hra', 'borderRadius', (0.029 * m.w + ext).toFixed(1) + 'px');
+  style(m.halo, 'hs', 'boxShadow', `0 0 ${fh.toFixed(1)}px ${(0.15 * fh).toFixed(1)}px rgba(248,247,244,.8)`);
+
+  // la carte, un peu floue quand elle glisse
+  const flou = Math.min(1, carton.vit * s / L / C.vitesseFlou) * C.flouMax * L / sl;
+  style(m.carte, 'f', 'filter', flou > 0.2 ? `blur(${flou.toFixed(1)}px)` : 'none');
 }
 
 function silhouette(ctx, k, d, alpha) {
@@ -406,17 +659,22 @@ function silhouette(ctx, k, d, alpha) {
   ctx.restore();
 }
 
-/** Contour blanc de la main, vu en direct, doublé d'une piqûre. */
-function contour(ctx, lm, img, etat, k, d) {
+/** Le contour de la main, calculé sur l'image analysée (en px de traitement). */
+function calculerContour(lm, img, etat) {
   const w = petit.width, h = petit.height, f = w / trait.width;
   ctxP.drawImage(trait, 0, 0, w, h);
   const pim = { w, h, data: ctxP.getImageData(0, 0, w, h).data };
   const lmp = lm.map(p => [p[0] * f, p[1] * f]);
   const mod = (etat.mesure && etat.mesure.mod) || M.modelePx(pim, lmp);
-  if (!mod) return;
+  if (!mod) return null;
   const pts = M.contourMain(pim, lmp, mod, memoire);
-  if (!pts || pts.length < 20) return;
-  const kk = k / f, P = pts.map(p => [p[0] * kk, p[1] * kk]);
+  if (!pts || pts.length < 20) return null;
+  return pts.map(p => [p[0] / f, p[1] / f]);
+}
+
+/** Contour blanc de la main, vu en direct, doublé d'une piqûre. */
+function tracerContour(ctx, P0, k, d) {
+  const P = P0.map(p => [p[0] * k, p[1] * k]);
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 2 * d;
@@ -476,7 +734,8 @@ function diagnostic(etat) {
     c ? `carte ok · D ${c.cam.D.toFixed(0)} mm · incl ${deg(c.cam.inclinaison)}` : 'carte —',
     m ? `φ ${etat.phi != null ? deg(etat.phi) : '—'} · séparation ${m.separation.toFixed(1)} · pouce ${m.pouceAngle.toFixed(0)}°` : 'main —',
     j ? `bords ${j.okL ? 'G' : '·'}${j.okR ? 'D' : '·'} · brut ${(j.sR - j.sL).toFixed(1)} mm ${j.motif && j.motif.length ? '· ' + j.motif.join(',') : ''}` : '',
-    `images ${seance.images.length} · lumière ${lumiere.toFixed(0)}`,
+    `images ${seance.images.length} · carte ${seance.methode || '—'}${seance.horsCadre ? ' · hors cadre' : ''}`,
+    `lumière ${lumiere.toFixed(0)} · grain ${bruit.toFixed(1)} · lampe ${lampe.allumee ? 'allumée' : lampe.possible ? 'éteinte' : 'absente'}`,
   ].join('\n');
 }
 
@@ -489,6 +748,8 @@ function noter(t, lmn, r, etat) {
     cote: r && r.handedness && r.handedness[0] ? [r.handedness[0][0].categoryName, arr(r.handedness[0][0].score, 3)] : null,
     carte: seance.carte ? seance.carte.coins.map(p => [arr(p[0], 2), arr(p[1], 2)]) : null,
     phi: etat.phi != null ? arr(etat.phi, 4) : null,
+    methode: seance.carte ? seance.methode : null, hors: seance.horsCadre > 0 ? 1 : 0,
+    lu: arr(lumiere, 1), br: arr(bruit, 2), lampe: lampe.allumee ? 1 : 0,
   });
 }
 
@@ -500,15 +761,18 @@ function enregistrer() {
     enreg = { rec: new MediaRecorder(flux, type ? { mimeType: type, videoBitsPerSecond: 12e6 } : {}), morceaux: [], blob: null, type, ext: type.includes('mp4') ? '.mp4' : '.webm' };
   } catch (e) { return; }
   enreg.rec.ondataavailable = (e) => { if (e.data && e.data.size) enreg.morceaux.push(e.data); };
+  enreg.rec.onstop = () => { enreg.blob = new Blob(enreg.morceaux, { type: enreg.type || 'video/webm' }); };
   enreg.rec.start(1000);
   ui.racine.classList.add('enr');
 }
 function arreterEnregistrement() {
   ui.racine.classList.remove('enr');
   return new Promise(fin => {
-    if (!enreg.rec || enreg.rec.state === 'inactive') return fin();
-    enreg.rec.onstop = () => { enreg.blob = new Blob(enreg.morceaux, { type: enreg.type || 'video/webm' }); fin(); };
-    enreg.rec.stop();
+    const r = enreg.rec;
+    if (!r) return fin();
+    const pret = () => { if (!enreg.blob && enreg.morceaux.length) enreg.blob = new Blob(enreg.morceaux, { type: enreg.type || 'video/webm' }); fin(); };
+    if (r.state === 'inactive') return setTimeout(pret, 150);     // déjà arrêté (caméra coupée) : les derniers morceaux arrivent
+    r.onstop = pret; r.stop();
   });
 }
 
@@ -520,9 +784,11 @@ function exportJournal() {
   return { version: 1, date: new Date().toISOString(), appareil: navigator.userAgent, main, source,
     video: { largeur: ui.video.videoWidth, hauteur: ui.video.videoHeight, type: enreg.type },
     traitement: { largeur: trait.width, hauteur: trait.height }, cadre: CONFIG.cadre, reglages: seance.R,
-    resultat: dernierResultat, images: journal };
+    piste, lampe: Object.assign({ forcee: LAMPE_FORCEE }, lampe), eclairage: CONFIG.eclairage,
+    bilan: seance.bilan(), resultat: dernierResultat, images: journal };
 }
 async function partager() {
+  if (!trait || !seance) return;
   const nom = nomFichier(), fichiers = [];
   if (enreg.blob) fichiers.push(new File([enreg.blob], nom + enreg.ext, { type: enreg.blob.type }));
   fichiers.push(new File([JSON.stringify(exportJournal())], nom + '.json', { type: 'application/json' }));
@@ -538,9 +804,15 @@ async function partager() {
 
 function atelier(res, panneau, liste) {
   const el = $(panneau), dl = $(liste); el.hidden = false;
-  const a = res.atelier || {}, L = a.longueurs || {};
+  const a = res.atelier || {}, L = a.longueurs || {}, b = a.bilan || (seance ? seance.bilan() : {});
   const f1 = (v, u = ' mm') => (v != null && isFinite(v) ? v.toFixed(1) + u : '—');
+  const ETAPES = { carte: 'la carte', main: 'la main à plat', immobile: 'la main immobile', roulis: 'le retournement', fin: 'le dos de la main', termine: 'la fin du geste' };
   const lignes = [
+    ['Arrêt', res.ok ? '—' : (res.raison || '?') + ' · à l’étape : ' + (ETAPES[b.etape] || b.etape || '—')],
+    ['Images', b.images != null ? `${b.images} · carte vue ${b.carte} · main vue ${b.main} · mesurées ${b.mesures}` : '—'],
+    ['Carte', b.images != null ? `suivie ${b.carteSuivie} · retrouvée ${b.carteGlobale} · rejets ${b.rejets} · hors cadre ${b.horsCadre}` : '—'],
+    ['Geste', b.images != null ? `à plat ${b.plat} · retournement ${b.roulis} · dos ${b.fin} · angle max ${b.angleMax}°` : '—'],
+    ['Lumière', `${lumiere.toFixed(0)} · grain ${bruit.toFixed(1)} · lampe ${lampe.allumee ? 'allumée' : lampe.possible ? 'non allumée' : 'non disponible'}${lampe.erreur ? ' (' + lampe.erreur + ')' : ''}`],
     ['Pointure (valeur brute)', res.pointure ? res.pointure.brute.toFixed(2) + ' → ' + res.pointure.texte : '—'],
     ['Tour de main', f1(a.tourDeMain)], ['Largeur de paume', f1(a.largeurPaume)], ['Épaisseur', f1(a.epaisseur)],
     ['Tour de poignet', f1(a.tourDePoignet)], ['Index', f1(L.index)], ['Majeur', f1(L.majeur)], ['Annulaire', f1(L.annulaire)],
@@ -580,14 +852,14 @@ main = (document.querySelector('input[name="main"]:checked') || {}).value || 'dr
 { const p = document.querySelector('#ptFigMain path'); if (p) MAIN_D = p.getAttribute('d'); }
 
 $('#ptCommencer').addEventListener('click', commencer);
-$('#ptArret').addEventListener('click', () => { actif = false; arreterCamera(); arreterEnregistrement(); ui.video.pause(); ecran('accueil'); });
+$('#ptArret').addEventListener('click', () => interrompre('arret'));
 $('#ptRecommencer').addEventListener('click', recommencer);
 $('#ptRessayer').addEventListener('click', recommencer);
 $('#ptPartager').addEventListener('click', partager);
 $('#ptPartagerEchec').addEventListener('click', partager);
 ui.fichier.addEventListener('change', () => { const f = ui.fichier.files[0]; if (f) relire(f); ui.fichier.value = ''; });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && actif && source === 'camera') { actif = false; arreterCamera(); arreterEnregistrement(); ecran('accueil'); }
+  if (document.hidden && actif && source === 'camera') interrompre('arret');
 });
 majGantier(null);
 if (ATELIER) document.title = 'Atelier — ' + document.title;

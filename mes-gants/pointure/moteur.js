@@ -302,12 +302,20 @@ export function affinerCarte(img, approx, bande, pas, large = true) {
   if (!large) { combis[0].ok = true; return combis[0]; }
   // un vrai bord de carte est une marche (couleurs différentes de part et d'autre), pas une ligne :
   // cela écarte les veines du bois, les joints, les rayures de la table
-  for (const e of combis.slice(0, 12)) if (marches(img, e.coins)) { e.ok = true; return e; }
+  // et, un peu plus loin du bord, la table d'un côté, la carte de l'autre : une ligne imprimée près du bord
+  // de la carte a la carte des deux côtés
+  for (const e of combis.slice(0, 12)) if (marches(img, e.coins) && marches(img, e.coins, Math.max(5, 0.028 * Math.max(...e.cotes)))) { e.ok = true; return e; }
   return { ok: false, raison: 'marche' };
 }
 
-/** Vérifie que les quatre côtés sont des marches de couleur franches et régulières. */
-function marches(img, q) {
+/** Une carte vraisemblable : des marches de couleur franches au ras des bords, et encore un peu plus loin. */
+export function verifierCarte(img, q) {
+  const s = [0, 1, 2, 3].map(k => hyp(q[(k + 1) % 4][0] - q[k][0], q[(k + 1) % 4][1] - q[k][1]));
+  return marches(img, q) && marches(img, q, Math.max(5, 0.028 * Math.max(...s)));
+}
+
+/** Vérifie que les quatre côtés sont des marches de couleur franches et régulières (écart e de part et d'autre). */
+function marches(img, q, eLoin) {
   const cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
   const a = new Float32Array(3), b = new Float32Array(3);
   for (let k = 0; k < 4; k++) {
@@ -315,7 +323,7 @@ function marches(img, q) {
     let dx = p1[0] - p0[0], dy = p1[1] - p0[1]; const L = hyp(dx, dy); dx /= L; dy /= L;
     let nx = -dy, ny = dx;
     if (nx * ((p0[0] + p1[0]) / 2 - cx) + ny * ((p0[1] + p1[1]) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
-    const e = Math.max(2.5, L * 0.012), ds = [];
+    const e = eLoin || Math.max(2.5, L * 0.012), ds = [];
     let n = 0, fort = 0, plus = 0;
     for (let i = 0; i < 30; i++) {
       const t = 0.15 + 0.7 * i / 29, x = p0[0] + dx * L * t, y = p0[1] + dy * L * t;
@@ -328,6 +336,175 @@ function marches(img, q) {
   }
   return true;
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * La carte cherchée partout dans une zone, sans position approchée.
+ * Le téléphone est tenu à la main : la carte bouge dans l'image. Elle doit seulement rester dans le
+ * cadre. On relève les bords de l'image (tenseur de structure des trois couleurs, sur l'image réduite
+ * de moitié), on en tire les droites (transformée de Hough, chaque bord ne votant que dans sa propre
+ * direction), puis les quadrilatères aux proportions d'une carte, bien appuyés sur des bords sur leurs
+ * quatre côtés. Les meilleurs sont vérifiés et ajustés par affinerCarte (marches de couleur franches).
+ * ---------------------------------------------------------------------------------------------- */
+
+const NT = 180, COS = new Float32Array(NT), SIN = new Float32Array(NT);
+for (let k = 0; k < NT; k++) { const a = -Math.PI / 2 + Math.PI * k / NT; COS[k] = Math.cos(a); SIN[k] = Math.sin(a); }
+
+/**
+ * zone : [x0, y0, x1, y1] en px (le cadre, ou toute l'image).
+ * o : { longMin, longMax } : bornes du grand côté (px) ; pres : [x, y] centre attendu ; taille : grand côté attendu (px).
+ * Rend le résultat d'affinerCarte ({ ok, coins, ... }), ou { ok:false, raison }.
+ */
+export function chercherCarte(img, zone, o = {}) {
+  const F = 2, W = img.w, d = img.data, W4 = W << 2;
+  const lim = Math.min(img.w, img.h), longMin = o.longMin || 0.15 * lim, longMax = o.longMax || 0.7 * lim;
+  // le centre de la carte doit être dans la zone ; ses bords peuvent en déborder
+  const mg = 0.5 * longMax / (CARTE.L / CARTE.l) + 4;
+  const X0 = Math.max(1, Math.floor((zone[0] - mg) / F)), Y0 = Math.max(1, Math.floor((zone[1] - mg) / F));
+  const X1 = Math.min(Math.floor(W / F) - 2, Math.ceil((zone[2] + mg) / F)), Y1 = Math.min(Math.floor(img.h / F) - 2, Math.ceil((zone[3] + mg) / F));
+  const w = X1 - X0 + 1, h = Y1 - Y0 + 1;
+  if (w < 40 || h < 30) return { ok: false, raison: 'zone' };
+  const N = w * h, C0 = new Float32Array(N), C1 = new Float32Array(N), C2 = new Float32Array(N);
+  for (let y = 0; y < h; y++) {
+    const yy = (Y0 + y) * F;
+    for (let x = 0; x < w; x++) {
+      const i = (yy * W + (X0 + x) * F) << 2, j = i + W4, k = y * w + x;
+      C0[k] = 0.25 * (d[i] + d[i + 4] + d[j] + d[j + 4]);
+      C1[k] = 0.25 * (d[i + 1] + d[i + 5] + d[j + 1] + d[j + 5]);
+      C2[k] = 0.25 * (d[i + 2] + d[i + 6] + d[j + 2] + d[j + 6]);
+    }
+  }
+  // tenseur de structure : force du bord et direction du gradient (modulo π)
+  const mag = new Float32Array(N), ori = new Float32Array(N);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, n = i - w, s = i + w;
+    let A = C0, gx = A[n + 1] + 2 * A[i + 1] + A[s + 1] - A[n - 1] - 2 * A[i - 1] - A[s - 1], gy = A[s - 1] + 2 * A[s] + A[s + 1] - A[n - 1] - 2 * A[n] - A[n + 1];
+    let jxx = gx * gx, jyy = gy * gy, jxy = gx * gy;
+    A = C1; gx = A[n + 1] + 2 * A[i + 1] + A[s + 1] - A[n - 1] - 2 * A[i - 1] - A[s - 1]; gy = A[s - 1] + 2 * A[s] + A[s + 1] - A[n - 1] - 2 * A[n] - A[n + 1];
+    jxx += gx * gx; jyy += gy * gy; jxy += gx * gy;
+    A = C2; gx = A[n + 1] + 2 * A[i + 1] + A[s + 1] - A[n - 1] - 2 * A[i - 1] - A[s - 1]; gy = A[s - 1] + 2 * A[s] + A[s + 1] - A[n - 1] - 2 * A[n] - A[n + 1];
+    jxx += gx * gx; jyy += gy * gy; jxy += gx * gy;
+    const m = 0.5 * (jxx + jyy), r = Math.sqrt(0.25 * (jxx - jyy) ** 2 + jxy * jxy);
+    mag[i] = Math.sqrt(m + r); ori[i] = 0.5 * Math.atan2(2 * jxy, jxx - jyy);
+  }
+  // amincissement (maximum le long du gradient) et seuil : les bords les plus francs de la zone
+  // seuil : 30 % du bord le plus franc (99,5e centile, par histogramme), au moins 60
+  const hist = new Uint32Array(256); let nb = 0;
+  for (let i = 0; i < N; i++) { const m = mag[i]; if (m >= 40) { hist[Math.min(255, m >> 3)]++; nb++; } }
+  if (nb < 40) return { ok: false, raison: 'bords' };
+  let cum = 0, b99 = 255; for (let b = 255; b >= 0; b--) { cum += hist[b]; if (cum >= 0.005 * nb) { b99 = b; break; } }
+  const T = Math.max(60, 0.3 * 8 * (b99 + 0.5));
+  const fins = [], forts = [], T7 = 0.7 * T;
+  const OFF = [1, w + 1, w, w - 1];        // voisin le long du gradient, par quart de tour (0°, 45°, 90°, 135°)
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+    const i = y * w + x, m = mag[i]; if (m < T7) continue;
+    let q = Math.round((ori[i] + Math.PI) / (Math.PI / 4)) & 3;
+    const o2 = OFF[q];
+    if (m >= mag[i + o2] && m >= mag[i - o2]) { fins.push(i); forts.push(m); }
+  }
+  // droites : chaque bord vote dans sa direction, ±3°
+  const R = Math.ceil(Math.hypot(w, h) / 2) + 2, NR = 2 * R + 1, acc = new Float32Array(NT * NR);
+  const xc = w / 2, yc = h / 2;
+  for (let q = 0; q < fins.length; q++) {
+    const i = fins[q], m = forts[q]; if (m < T) continue;
+    const x = (i % w) - xc, y = ((i / w) | 0) - yc, wt = Math.min(m, 3 * T) / T;
+    const k0 = Math.round((ori[i] + Math.PI / 2) / Math.PI * NT);
+    for (let dk = -3; dk <= 3; dk++) {
+      const k = ((k0 + dk) % NT + NT) % NT;
+      const r = Math.round(x * COS[k] + y * SIN[k]) + R;
+      acc[k * NR + r] += wt;
+    }
+  }
+  const minVotes = 0.45 * longMin / (CARTE.L / CARTE.l) / F;
+  let vmax = 0; for (let i = 0; i < acc.length; i++) if (acc[i] > vmax) vmax = acc[i];
+  const pics = [];
+  for (let k = 0; k < NT; k++) for (let r = 3; r < NR - 3; r++) {
+    const v = acc[k * NR + r]; if (v < minVotes || v < 0.02 * vmax) continue;
+    let haut = true;
+    for (let dk = -3; dk <= 3 && haut; dk++) {
+      const kk = k + dk; if (kk < 0 || kk >= NT) continue;
+      for (let dr = -3; dr <= 3; dr++) { if ((dk || dr) && acc[kk * NR + r + dr] > v) { haut = false; break; } }
+    }
+    if (haut) pics.push([v, k, r - R]);
+  }
+  // les droites les plus nettes : davantage quand la zone est grande (le grain d'une table en donne beaucoup)
+  pics.sort((a, b) => b[0] - a[0]); pics.length = Math.min(pics.length, Math.round(Math.min(60, Math.max(48, 48 * Math.sqrt(N / 40000)))));
+  // droites en px de l'image entière : { p, d, k (indice d'angle) }
+  const versPx = (x, y) => [F * (X0 + x + xc) + 0.5, F * (Y0 + y + yc) + 0.5];
+  const lignes = pics.map(([v, k, r]) => ({ p: versPx(r * COS[k], r * SIN[k]), d: [-SIN[k], COS[k]], k, v }));
+  if (o.debug) Object.assign(o.debug, { lignes, T, fins: fins.length });
+  // appui d'un côté sur les bords : part des points du segment qui tombent sur un bord franc, dans la bonne direction
+  const appui = (a, b) => {
+    const nx = -(b[1] - a[1]), ny = b[0] - a[0], L = hyp(nx, ny), ux = nx / L, uy = ny / L;
+    const an = Math.atan2(uy, ux); let ok = 0;
+    for (let s = 0; s < 32; s++) {
+      if (s - ok > 17.6) return 0;            // plus de 55 % de manques : côté rejeté
+      const t = 0.1 + 0.8 * s / 31, X = (a[0] + (b[0] - a[0]) * t - 0.5) / F - X0, Y = (a[1] + (b[1] - a[1]) * t - 0.5) / F - Y0;
+      for (let e = -2; e <= 2; e++) {
+        const xi = Math.round(X + ux * e), yi = Math.round(Y + uy * e);
+        if (xi < 1 || yi < 1 || xi >= w - 1 || yi >= h - 1) continue;
+        const i = yi * w + xi; if (mag[i] < 0.7 * T) continue;
+        let da = Math.abs(ori[i] - an) % Math.PI; if (da > Math.PI / 2) da = Math.PI - da;
+        if (da < 0.35) { ok++; break; }
+      }
+    }
+    return ok / 32;
+  };
+  const ecartAngle = (a, b) => { const x = Math.abs(a.k - b.k) % NT; return Math.min(x, NT - x); };
+  const paires = [];
+  for (let i = 0; i < lignes.length; i++) for (let j = i + 1; j < lignes.length; j++) {
+    const A = lignes[i], B = lignes[j]; if (ecartAngle(A, B) > 14) continue;
+    const ec = residu(A, B.p); if (ec < 0.5 * longMin / (CARTE.L / CARTE.l) || ec > longMax * 1.05) continue;
+    paires.push([A, B]);
+  }
+  const ratio = CARTE.L / CARTE.l, candidats = [];
+  paires.forEach(P => { P.ec = residu(P[0], P[1].p); });
+  for (let i = 0; i < paires.length; i++) for (let j = i + 1; j < paires.length; j++) {
+    const [A, Cc] = paires[i], [B, D] = paires[j];
+    const ang = ecartAngle(A, B); if (ang < 60) continue;
+    // écarts des deux paires : les deux dimensions de la carte (à la perspective près)
+    const e1 = paires[i].ec, e2 = paires[j].ec, rr = Math.max(e1, e2) / Math.min(e1, e2);
+    if (Math.abs(rr / ratio - 1) > 0.25 || Math.max(e1, e2) < 0.8 * longMin || Math.max(e1, e2) > 1.1 * longMax) continue;
+    let coins = [intersection(A, B), intersection(B, Cc), intersection(Cc, D), intersection(D, A)];
+    if (coins.some(c => !c || c[0] < 2 || c[1] < 2 || c[0] > img.w - 3 || c[1] > img.h - 3)) continue;
+    const g = centreQ(coins);
+    if (g[0] < zone[0] || g[1] < zone[1] || g[0] > zone[2] || g[1] > zone[3]) continue;
+    const s = [0, 1, 2, 3].map(k => hyp(coins[(k + 1) % 4][0] - coins[k][0], coins[(k + 1) % 4][1] - coins[k][1]));
+    const lg = Math.max(s[0] + s[2], s[1] + s[3]) / 2, ct = Math.min(s[0] + s[2], s[1] + s[3]) / 2;
+    if (lg < longMin || lg > longMax || Math.abs(lg / ct / ratio - 1) > 0.13) continue;
+    if (Math.max(s[0], s[2]) / Math.min(s[0], s[2]) > 1.25 || Math.max(s[1], s[3]) / Math.min(s[1], s[3]) > 1.25) continue;
+    // appui des quatre côtés, en s'arrêtant au premier côté trop faible
+    let mn = 1, som = 0, k = 0;
+    for (; k < 4; k++) { const a = appui(coins[k], coins[(k + 1) % 4]); if (a < 0.45) break; mn = Math.min(mn, a); som += a; }
+    if (k < 4) continue;
+    const moy = som / 4; if (moy < 0.65) continue;
+    coins.sort((u, v) => Math.atan2(u[1] - g[1], u[0] - g[0]) - Math.atan2(v[1] - g[1], v[0] - g[0]));
+    let k0 = 0; for (let q = 1; q < 4; q++) if (coins[q][0] + coins[q][1] < coins[k0][0] + coins[k0][1]) k0 = q;
+    coins = [0, 1, 2, 3].map(q => coins[(k0 + q) % 4]);
+    let score = moy + 0.5 * mn + 0.1 * Math.log(lg);
+    if (o.pres) score -= 0.4 * (hyp(g[0] - o.pres[0], g[1] - o.pres[1]) / lg) ** 2;
+    if (o.taille) score -= 3 * Math.log(lg / o.taille) ** 2;
+    candidats.push({ coins, score, g, lg });
+  }
+  if (o.debug) o.debug.candidats = candidats;
+  if (!candidats.length) return { ok: false, raison: 'quadrilatere', droites: lignes.length };
+  candidats.sort((a, b) => b.score - a.score);
+  const essayes = [];
+  for (const c of candidats) {
+    if (essayes.length >= 6) break;
+    if (essayes.some(e => hyp(e.g[0] - c.g[0], e.g[1] - c.g[1]) < 0.1 * c.lg && Math.abs(e.lg / c.lg - 1) < 0.1)) continue;
+    essayes.push(c);
+    const r = affinerCarte(img, c.coins, Math.max(4, Math.round(0.03 * c.lg)), 1, true);
+    if (r.ok) { r.score = c.score; r.candidats = candidats.length; return r; }
+  }
+  return { ok: false, raison: 'verification', candidats: candidats.length };
+}
+
+/** Grand côté moyen (px) et centre d'un quadrilatère. */
+function grandCote(q) {
+  const s = [0, 1, 2, 3].map(k => hyp(q[(k + 1) % 4][0] - q[k][0], q[(k + 1) % 4][1] - q[k][1]));
+  return Math.max(s[0] + s[2], s[1] + s[3]) / 2;
+}
+function centreQ(q) { return [(q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4]; }
 
 /** Homographie image (px) → carte (mm) et l'inverse, à partir des quatre coins dans l'ordre. */
 export function repereCarte(coins) {
@@ -741,19 +918,51 @@ export class Seance {
     this.phiMax = 0; this.phiPrec = 0; this.tPrec = 0; this.finStable = 0;
     this.journal = [];
     this.conseil = null; this.alertes = { pouce: 0, vite: 0, carte: 0 };
+    this.vitesse = null; this.tCarte = 0; this.dernierGlobal = -1e9; this.carteVue = false;
+    this.horsCadre = 0; this.methode = null; this.dernierCentre = null; this.derniereTaille = null;
+    this.compte = { images: 0, carte: 0, main: 0, mesures: 0, global: 0, suivi: 0, rejet: 0, horsCadre: 0, etapes: {} };
   }
   focale(w, h) { return this.f || this.R.focaleRel * Math.max(w, h); }
 
-  /** Suit la carte. guide : coins approchés (px) tant que la carte n'est pas trouvée. */
-  suivreCarte(img, guide) {
-    let r = null;
+  /** Position prévue de la carte à l'instant t : dernière position, prolongée par sa vitesse (bornée). */
+  prevoir(t) {
+    const c = this.carte.coins; if (!this.vitesse) return c;
+    const dt = Math.min(200, Math.max(0, t - this.tCarte));
+    let dx = this.vitesse[0] * dt, dy = this.vitesse[1] * dt; const n = hyp(dx, dy);
+    if (n > 60) { dx *= 60 / n; dy *= 60 / n; }
+    return c.map(p => [p[0] + dx, p[1] + dy]);
+  }
+
+  /**
+   * Suit la carte. La carte peut bouger dans l'image : elle est suivie d'une image à l'autre (position
+   * prévue, puis recherche plus large), et cherchée partout quand on l'a perdue de vue : dans le cadre
+   * tant qu'elle n'a jamais été vue, dans toute l'image ensuite. zone : [x0, y0, x1, y1] (px).
+   */
+  suivreCarte(img, zone, t = 0) {
+    let r = null, pred = null, methode = null;
     if (this.carte) {
-      r = affinerCarte(img, this.carte.coins, 12, 1, false);
+      pred = this.prevoir(t);
+      r = affinerCarte(img, pred, 12, 1, false); methode = 'suivi';
+      if (!r.ok) r = affinerCarte(img, pred, 26, 1, true);
       if (r.ok) { const r2 = affinerCarte(img, r.coins, 3, 0.25, false); if (r2.ok) r = r2; }
+      // un saut de taille, ou des bords qui ne sont pas des marches franches, trahissent un faux bord
+      // (une ligne imprimée, une ombre) : on n'en tient pas compte, la carte sera cherchée à nouveau
+      if (r.ok && (Math.abs(Math.log(grandCote(r.coins) / grandCote(this.carte.coins))) > 0.12 || !verifierCarte(img, r.coins))) { r = { ok: false, raison: 'verification' }; this.compte.rejet++; }
     }
-    if ((!r || !r.ok) && guide) {
-      const short = Math.min(...[0, 1, 2, 3].map(k => hyp(guide[(k + 1) % 4][0] - guide[k][0], guide[(k + 1) % 4][1] - guide[k][1])));
-      r = affinerCarte(img, guide, Math.round(short * 0.22), 1);
+    if ((!r || !r.ok) && zone && t - this.dernierGlobal >= 120) {
+      this.dernierGlobal = t;
+      const lim = Math.min(img.w, img.h);
+      // où chercher : le cadre tant que la carte n'a jamais été vue ; ensuite, à tour de rôle, le cadre
+      // (où l'on demande de la garder) et les abords de sa dernière position, de plus en plus larges
+      let z = zone;
+      if (this.carteVue) {
+        const k = this.essaiGlobal = (this.essaiGlobal || 0) + 1, c = this.dernierCentre, L = this.derniereTaille || 0.3 * lim;
+        const r = L * Math.min(2.6, 1.2 + 0.2 * (k >> 1));
+        if (k % 2 === 1 && c) z = [c[0] - r, c[1] - r, c[0] + r, c[1] + r];
+      }
+      r = chercherCarte(img, z, { longMin: 0.15 * lim, longMax: 0.7 * lim,
+        pres: pred ? centreQ(pred) : this.dernierCentre, taille: this.carteVue ? this.derniereTaille : null });
+      methode = 'global';
       if (r.ok) { const r2 = affinerCarte(img, r.coins, 3, 0.25, false); if (r2.ok) r = r2; }
     }
     if (r && r.ok) {
@@ -762,35 +971,54 @@ export class Seance {
       const fe = estimerFocale(rep.mm2px, img.w, img.h);
       const cam0 = poseCamera(rep.mm2px, img.w, img.h, this.focale(img.w, img.h));
       if (fe && cam0.inclinaison > 0.12) { this.focales.push(fe); if (this.focales.length > 400) this.focales.shift(); }
-      const bouge = this.carte ? Math.max(...r.coins.map((c, k) => hyp(c[0] - this.carte.coins[k][0], c[1] - this.carte.coins[k][1]))) : 99;
+      const L = grandCote(r.coins), ctr = centreQ(r.coins);
+      // carte « stable » : vue plusieurs images de suite, de taille constante (elle peut se déplacer)
+      const memeTaille = this.carte && Math.abs(Math.log(L / grandCote(this.carte.coins))) < 0.06;
+      this.carteStable = memeTaille ? this.carteStable + 1 : 0;
+      if (this.carte && methode === 'suivi' && t > this.tCarte) {
+        const dt = t - this.tCarte, c0 = centreQ(this.carte.coins), v = [(ctr[0] - c0[0]) / dt, (ctr[1] - c0[1]) / dt];
+        this.vitesse = this.vitesse ? [0.6 * v[0] + 0.4 * this.vitesse[0], 0.6 * v[1] + 0.4 * this.vitesse[1]] : v;
+      } else this.vitesse = null;
       this.carte = { coins: r.coins, rep, cam: cam0, force: r.force };
-      this.carteStable = bouge < 4 ? this.carteStable + 1 : 0; this.carteAbsente = 0;
+      this.carteAbsente = 0; this.carteVue = true; this.tCarte = t; this.methode = methode; this.essaiGlobal = 0;
+      this.dernierCentre = ctr; this.derniereTaille = L;
+      this.compte[methode]++;
       return this.carte;
     }
-    this.carteAbsente++; if (this.carteAbsente > 12) { this.carte = null; this.carteStable = 0; }
+    this.carteAbsente++;
+    if (this.carteAbsente > 6) { this.carte = null; this.carteStable = 0; this.vitesse = null; }
     return null;
   }
 
   /**
-   * Traite une image. lm : 21 points (px) ou null. guide : coins du cadre de la carte (px).
-   * Rend l'état pour l'écran : { etape, carte, progression, conseil, mesure }.
+   * Traite une image. lm : 21 points (px) ou null. zone : le cadre où garder la carte, [x0, y0, x1, y1] (px).
+   * Rend l'état pour l'écran : { etape, carte, progression, conseil, mesure, horsCadre }.
    */
-  image(img, lm, t, guide) {
-    const carte = this.suivreCarte(img, guide);
+  image(img, lm, t, zone) {
+    const cp = this.compte; cp.images++; cp.etapes[this.etape] = (cp.etapes[this.etape] || 0) + 1;
+    if (lm) cp.main++;
+    const carte = this.suivreCarte(img, zone, t);
     let conseil = null, mesure = null;
     if (!carte) {
-      conseil = this.etape === 'carte' ? 'carte' : 'carte-perdue';
+      // une image manquée ne change pas la consigne ; plusieurs de suite, si
+      conseil = !this.carteVue ? 'carte' : this.carteAbsente >= 4 ? 'carte-perdue' : this.conseil;
       return this.etat(conseil, null, t);
     }
+    cp.carte++;
+    // la carte peut bouger : seul compte qu'elle reste dans le cadre (à une marge près)
+    const g = centreQ(carte.coins), m = 0.06 * img.w;
+    const hors = !!zone && (g[0] < zone[0] - m || g[1] < zone[1] - m || g[0] > zone[2] + m || g[1] > zone[3] + m);
+    this.horsCadre = hors ? this.horsCadre + 1 : 0; if (hors) cp.horsCadre++;
     if (this.etape === 'carte') {
-      if (this.carteStable >= 3) this.etape = 'main'; else return this.etat('carte-tenir', null, t);
+      if (this.carteStable >= 4 && !hors) this.etape = 'main'; else return this.etat(hors ? 'carte' : 'carte-tenir', null, t);
     }
     const D = carte.cam.D;
     if (D < 170) conseil = 'eloigner'; else if (D > 520) conseil = 'rapprocher';
+    else if (this.horsCadre >= 8) conseil = 'carte-perdue';
     if (!lm) return this.etat(conseil || (this.etape === 'main' ? 'main' : 'main-perdue'), null, t);
     mesure = mesurerImage(img, lm, carte.rep, carte.cam, this.R);
     if (!mesure || !mesure.jointures) return this.etat(conseil || 'main', mesure, t);
-    mesure.t = t;
+    mesure.t = t; cp.mesures++;
     const bouge = this.dernierLm ? mediane(mesure.Lm.map((p, i) => hyp(p[0] - this.dernierLm[i][0], p[1] - this.dernierLm[i][1]))) : 99;
     this.dernierLm = mesure.Lm;
     const dperp = mesure.u5 - mesure.u17;
@@ -858,10 +1086,19 @@ export class Seance {
     this.conseil = conseil;
     const e = { etape: this.etape, conseil, carte: this.carte ? this.carte.coins : null, D: this.carte ? this.carte.cam.D : null,
       progression: this.etape === 'roulis' || this.etape === 'fin' || this.etape === 'termine' ? Math.min(1, this.phiMax / Math.PI) : 0,
-      phi: mesure && mesure.phi != null ? mesure.phi : null, mesure };
+      phi: mesure && mesure.phi != null ? mesure.phi : null, mesure, horsCadre: this.horsCadre > 0, methode: this.methode };
     this.journal.push({ t, etape: this.etape, conseil, phi: e.phi, D: e.D,
       j: mesure && mesure.jointures ? [mesure.jointures.sL, mesure.jointures.sR, mesure.jointures.okL, mesure.jointures.okR] : null });
     return e;
+  }
+
+  /** Où en est le relevé : pour l'atelier, quand la mesure n'aboutit pas. */
+  bilan() {
+    const c = this.compte;
+    return { etape: this.etape, images: c.images, carte: c.carte, main: c.main, mesures: c.mesures,
+      carteGlobale: c.global, carteSuivie: c.suivi, rejets: c.rejet, horsCadre: c.horsCadre, etapes: c.etapes,
+      plat: this.plat.length, roulis: this.images.length, fin: this.platFin.length,
+      angleMax: Math.round(this.phiMax * 180 / Math.PI), focales: this.focales.length };
   }
 
   /** Calcule la pointure à la fin du geste. atelier : rend aussi les mesures. */
@@ -913,6 +1150,7 @@ export class Seance {
     }
     if (atelier) {
       res.atelier = {
+        bilan: this.bilan(),
         tourDeMain: sec && sec.perimetre, largeurPaume: sec && sec.largeur, epaisseur: sec && sec.epaisseur,
         tourDePoignet: poignet && poignet.perimetre, longueurs: L, residu: sec && sec.residu, couverture: sec && sec.couverture,
         rayonMin: sec && sec.rayonMin, images: obs.length, focale: this.f, focalePrior: !this.f, Bd, echelleZ: k,

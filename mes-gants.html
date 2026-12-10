@@ -107,6 +107,8 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 .mg-edit{position:absolute;right:0;top:0;width:52px;height:52px;background:none;border:0;color:var(--mgn);cursor:pointer;display:none;place-items:center;padding:0}
 .mg.has .mg-edit{display:grid}
 .mg-edit svg{width:20px;height:20px;display:block}
+.mg-pt{margin-top:16px}
+.mg.has .mg-pt{display:none}
 .mg-res{opacity:0;transform:translateY(10px);transition:opacity .7s ease,transform .8s cubic-bezier(.22,1,.36,1)}
 .mg-res.on{opacity:1;transform:none}
 
@@ -260,6 +262,7 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
           <button type="button" class="mg-edit" id="mgEdit" aria-label="Modifier le numéro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 4.5l4 4M3.8 20.2l.9-4.3L16.4 4.2a1.9 1.9 0 0 1 2.7 0l.7.7a1.9 1.9 0 0 1 0 2.7L8.1 19.3l-4.3.9z"/></svg></button>
           <button type="submit" class="sr">Rechercher</button>
         </form>
+        <a class="btn mg-pt" href="mes-gants/pointure.html">ma pointure de main</a>
       </div>
       <div class="mg-res" id="mgOut" aria-live="polite"></div>
     </div>

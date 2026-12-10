@@ -10,7 +10,7 @@
  * Mode atelier (?atelier=1) : diagnostics à l'écran, enregistrement de la vidéo brute et du journal de
  * chaque image, partage des deux fichiers, relecture d'une vidéo enregistrée, mesures détaillées.
  */
-import * as M from './moteur.js?v=20261211a';
+import * as M from './moteur.js?v=20261211b';
 
 const params = new URLSearchParams(location.search);
 const ATELIER = params.get('atelier') === '1';
@@ -36,7 +36,7 @@ export const CONFIG = {
     image: 'pointure/carte.png',
     tau: 70,                       // lissage du mouvement (ms par étage, trois étages) : un geste brusque se pose en 0,4 s environ
     fondu: 180,                    // apparition (ms) ; la disparition prend le double
-    marge: 0.05,                   // un peu plus grande que la carte du client, qu'elle recouvre
+    marge: 0.15,                   // 15 % plus grande que la carte du client : elle la couvre malgré les petits mouvements
     halo: 0.035,                   // halo ivoire au repos (fraction de la longueur de la carte)
     haloMax: 0.09,                 // halo le plus large, pendant un mouvement rapide
     flouMax: 0.012,                // flou de la carte pendant un mouvement rapide (fraction de sa longueur) ; nette au repos
@@ -116,7 +116,7 @@ let releves = { l: [], b: [] }, piste = null;
 let affiche = { code: null, depuis: 0 };
 let enreg = { rec: null, morceaux: [], blob: null, type: '', ext: '' };
 let journal = [];
-let chrono = { modele: 0, lecture: 0, carte: 0, mesure: 0, contour: 0, peinture: 0 };     // ms, moyennes glissantes
+let chrono = { copie: 0, modele: 0, lecture: 0, carte: 0, mesure: 0, contour: 0, peinture: 0 };     // ms, moyennes glissantes
 const lisser = (k, v) => { chrono[k] = chrono[k] ? 0.85 * chrono[k] + 0.15 * v : v; };
 // incidents de la boucle d'analyse : images figées (caméra arrêtée), erreurs de calcul
 let incidents = { gel: 0, erreurs: 0, message: '' }, dernierTraitement = 0, jeton = 0, parImage = true, gelsDeSuite = 0;
@@ -298,14 +298,14 @@ async function commencer() {
   try { await preparerModele(); } catch (e) { arreterCamera(); return echec('preparation'); }
   try { verrou = await navigator.wakeLock?.request('screen'); } catch (e) { /* rien */ }
   lancer();
-  if (ATELIER) enregistrer();
+  if (ATELIER && params.get('rec') !== '0') enregistrer();
 }
 
 function lancer() {
   preparerImages();
   seance = new M.Seance();
   journal = []; nImages = 0; debut = performance.now(); tPrec = 0; affiche = { code: null, depuis: 0 };
-  chrono = { modele: 0, lecture: 0, carte: 0, mesure: 0, contour: 0, peinture: 0 };
+  chrono = { copie: 0, modele: 0, lecture: 0, carte: 0, mesure: 0, contour: 0, peinture: 0 };
   incidents = { gel: 0, erreurs: 0, message: '' }; dernierTraitement = 0; gelsDeSuite = 0; parImage = true; jeton++;
   ui.attente.hidden = true;
   ui.diag.hidden = !ATELIER;
@@ -363,7 +363,9 @@ function traiter(t) {
   // l'image de la caméra a changé de taille (cela arrive quand on allume la lampe) : on repart du cadre
   if (ui.video.videoWidth !== dimVideo[0] || ui.video.videoHeight !== dimVideo[1]) { preparerImages(); seance.carte = null; }
   const W = trait.width, H = trait.height;
+  const tK = performance.now();
   ctxT.drawImage(ui.video, 0, 0, W, H);
+  lisser('copie', performance.now() - tK);
   let r = null;
   const tA = performance.now();
   try { r = modele.detectForVideo(trait, t); } catch (e) { return; }
@@ -570,7 +572,7 @@ function preparerCarteMH() {
   const el = document.createElement('div'), halo = document.createElement('i'), carte = document.createElement('b');
   el.setAttribute('aria-hidden', 'true');
   el.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none;opacity:0;will-change:transform,opacity';
-  halo.style.cssText = 'position:absolute;display:block;background:rgba(248,247,244,.78)';
+  halo.style.cssText = 'display:none';          // plus de halo ni de flou : la carte glisse en douceur, nette
   carte.style.cssText = `position:absolute;left:0;top:0;right:0;bottom:0;display:block;background:#01002a url("${CONFIG.cartouche.image}") center/100% 100% no-repeat`;
   el.append(halo, carte);
   ui.vue.insertBefore(el, ui.calque);
@@ -646,7 +648,6 @@ function voileCadre(s, maintenant) {
 function rapprocher(q, but, a) { for (let i = 0; i < 4; i++) { q[i][0] += (but[i][0] - q[i][0]) * a; q[i][1] += (but[i][1] - q[i][1]) * a; } }
 
 function carteMaison(k, d, maintenant) {
-  voileCadre(k / d, maintenant);
   const C = CONFIG.cartouche, brut = seance.carte ? seance.carte.coins : null, m = preparerCarteMH();
   if (!carton) carton = { e: null, cible: null, a: 0, t: maintenant, ordre: null, vit: 0, neuf: false };
   // après un moment où le téléphone a été occupé, on reprend le mouvement là où il était, sans rattraper d'un bond
@@ -682,18 +683,6 @@ function carteMaison(k, d, maintenant) {
   style(m.el, 't', 'transform', `matrix3d(${H[0]},${H[3]},0,${H[6]},${H[1]},${H[4]},0,${H[7]},0,0,1,0,${H[2]},${H[5]},0,${H[8]})`);
   style(m.el, 'op', 'opacity', carton.a.toFixed(3));
 
-  // le halo : un blanc ivoire, flou, qui déborde de la carte ; il s'élargit quand elle est en retard
-  const sl = L * (1 + 2 * g) / m.w;                                   // px CSS par px de l'image
-  const retard = Math.max(...[0, 1, 2, 3].map(i => Math.hypot(q[i][0] - carton.cible[i][0], q[i][1] - carton.cible[i][1]))) * s;
-  const ext = Math.min(0.03 * L, 0.25 * retard) / sl, fh = Math.min(C.haloMax * L, C.halo * L + 0.4 * retard) / sl;
-  const e = (-ext).toFixed(1) + 'px';
-  style(m.halo, 'hl', 'left', e); style(m.halo, 'ht', 'top', e); style(m.halo, 'hr', 'right', e); style(m.halo, 'hb', 'bottom', e);
-  style(m.halo, 'hra', 'borderRadius', (0.029 * m.w + ext).toFixed(1) + 'px');
-  style(m.halo, 'hs', 'boxShadow', `0 0 ${fh.toFixed(1)}px ${(0.15 * fh).toFixed(1)}px rgba(248,247,244,.8)`);
-
-  // la carte, un peu floue quand elle glisse
-  const flou = Math.min(1, carton.vit * s / L / C.vitesseFlou) * C.flouMax * L / sl;
-  style(m.carte, 'f', 'filter', flou > 0.2 ? `blur(${flou.toFixed(1)}px)` : 'none');
 }
 
 function silhouette(ctx, k, d, alpha) {
@@ -789,7 +778,7 @@ function diagnostic(etat) {
     j ? `bords ${j.okL ? 'G' : '·'}${j.okR ? 'D' : '·'} · brut ${(j.sR - j.sL).toFixed(1)} mm ${j.motif && j.motif.length ? '· ' + j.motif.join(',') : ''}` : '',
     `images ${seance.images.length} · carte ${seance.methode || '—'}${seance.horsCadre ? ' · hors cadre' : ''}`,
     `lumière ${lumiere.toFixed(0)} · grain ${bruit.toFixed(1)} · lampe ${lampe.allumee ? 'allumée' : lampe.possible ? 'éteinte' : 'absente'}${lampe.erreur ? ' (' + lampe.erreur + ')' : ''}`,
-    `temps (ms) · main ${chrono.modele.toFixed(0)} · lecture ${chrono.lecture.toFixed(0)} · carte ${chrono.carte.toFixed(0)} · mesure ${chrono.mesure.toFixed(0)} · contour ${chrono.contour.toFixed(0)} · écran ${chrono.peinture.toFixed(1)}`,
+    `temps (ms) · copie ${chrono.copie.toFixed(0)} · main ${chrono.modele.toFixed(0)} · lecture ${chrono.lecture.toFixed(0)} · carte ${chrono.carte.toFixed(0)} · mesure ${chrono.mesure.toFixed(0)} · contour ${chrono.contour.toFixed(0)} · écran ${chrono.peinture.toFixed(1)}`,
     incidents.gel || incidents.erreurs ? `gels ${incidents.gel} · erreurs ${incidents.erreurs}${incidents.message ? ' · ' + incidents.message : ''}${parImage ? '' : ' · rythme écran'}` : '',
   ].join('\n');
 }
@@ -868,7 +857,7 @@ function atelier(res, panneau, liste) {
     ['Carte', b.images != null ? `suivie ${b.carteSuivie} · retrouvée ${b.carteGlobale} · rejets ${b.rejets} · hors cadre ${b.horsCadre}` : '—'],
     ['Geste', b.images != null ? `à plat ${b.plat} · retournement ${b.roulis} · dos ${b.fin} · angle max ${b.angleMax}°` : '—'],
     ['Lumière', `${lumiere.toFixed(0)} · grain ${bruit.toFixed(1)} · lampe ${lampe.allumee ? 'allumée' : lampe.possible ? 'non allumée' : 'non disponible'}${lampe.erreur ? ' (' + lampe.erreur + ')' : ''}`],
-    ['Temps par image (ms)', `main ${chrono.modele.toFixed(0)} · lecture ${chrono.lecture.toFixed(0)} · carte ${chrono.carte.toFixed(0)} · mesure ${chrono.mesure.toFixed(0)} · contour ${chrono.contour.toFixed(0)} · écran ${chrono.peinture.toFixed(1)}`],
+    ['Temps par image (ms)', `copie ${chrono.copie.toFixed(0)} · main ${chrono.modele.toFixed(0)} · lecture ${chrono.lecture.toFixed(0)} · carte ${chrono.carte.toFixed(0)} · mesure ${chrono.mesure.toFixed(0)} · contour ${chrono.contour.toFixed(0)} · écran ${chrono.peinture.toFixed(1)}`],
     ['Incidents', incidents.gel || incidents.erreurs ? `caméra figée ${incidents.gel} fois · erreurs ${incidents.erreurs}${incidents.message ? ' (' + incidents.message + ')' : ''}` : 'aucun'],
     ['Pointure (valeur brute)', res.pointure ? res.pointure.brute.toFixed(2) + ' → ' + res.pointure.texte : '—'],
     ['Tour de main', f1(a.tourDeMain)], ['Largeur de paume', f1(a.largeurPaume)], ['Épaisseur', f1(a.epaisseur)],

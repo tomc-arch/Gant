@@ -1029,7 +1029,8 @@ export class Seance {
   image(img, lm, t, zone) {
     const cp = this.compte; cp.images++; cp.etapes[this.etape] = (cp.etapes[this.etape] || 0) + 1;
     if (lm) cp.main++;
-    const carte = this.suivreCarte(img, zone, t);
+    const now = (typeof performance !== 'undefined' ? () => performance.now() : () => Date.now());
+    const tc = now(); const carte = this.suivreCarte(img, zone, t); this.chrono = { carte: now() - tc, mesure: 0 };
     let conseil = null, mesure = null;
     if (!carte) {
       // une image manquée ne change pas la consigne ; plusieurs de suite, si
@@ -1048,7 +1049,7 @@ export class Seance {
     if (D < 170) conseil = 'eloigner'; else if (D > 520) conseil = 'rapprocher';
     else if (this.horsCadre >= 8) conseil = 'carte-perdue';
     if (!lm) return this.etat(conseil || (this.etape === 'main' ? 'main' : 'main-perdue'), null, t);
-    mesure = mesurerImage(img, lm, carte.rep, carte.cam, this.R);
+    const tm = now(); mesure = mesurerImage(img, lm, carte.rep, carte.cam, this.R); this.chrono.mesure = now() - tm;
     if (!mesure || !mesure.jointures) return this.etat(conseil || 'main', mesure, t);
     mesure.t = t; cp.mesures++;
     const bouge = this.dernierLm ? mediane(mesure.Lm.map((p, i) => hyp(p[0] - this.dernierLm[i][0], p[1] - this.dernierLm[i][1]))) : 99;

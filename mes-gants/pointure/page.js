@@ -10,7 +10,7 @@
  * Mode atelier (?atelier=1) : diagnostics à l'écran, enregistrement de la vidéo brute et du journal de
  * chaque image, partage des deux fichiers, relecture d'une vidéo enregistrée, mesures détaillées.
  */
-import * as M from './moteur.js?v=20261210b';
+import * as M from './moteur.js?v=20261211a';
 
 const params = new URLSearchParams(location.search);
 const ATELIER = params.get('atelier') === '1';
@@ -116,6 +116,8 @@ let releves = { l: [], b: [] }, piste = null;
 let affiche = { code: null, depuis: 0 };
 let enreg = { rec: null, morceaux: [], blob: null, type: '', ext: '' };
 let journal = [];
+let chrono = { modele: 0, lecture: 0, carte: 0, mesure: 0, contour: 0, peinture: 0 };     // ms, moyennes glissantes
+const lisser = (k, v) => { chrono[k] = chrono[k] ? 0.85 * chrono[k] + 0.15 * v : v; };
 // incidents de la boucle d'analyse : images figées (caméra arrêtée), erreurs de calcul
 let incidents = { gel: 0, erreurs: 0, message: '' }, dernierTraitement = 0, jeton = 0, parImage = true, gelsDeSuite = 0;
 let dernierResultat = null;
@@ -303,6 +305,7 @@ function lancer() {
   preparerImages();
   seance = new M.Seance();
   journal = []; nImages = 0; debut = performance.now(); tPrec = 0; affiche = { code: null, depuis: 0 };
+  chrono = { modele: 0, lecture: 0, carte: 0, mesure: 0, contour: 0, peinture: 0 };
   incidents = { gel: 0, erreurs: 0, message: '' }; dernierTraitement = 0; gelsDeSuite = 0; parImage = true; jeton++;
   ui.attente.hidden = true;
   ui.diag.hidden = !ATELIER;
@@ -362,14 +365,19 @@ function traiter(t) {
   const W = trait.width, H = trait.height;
   ctxT.drawImage(ui.video, 0, 0, W, H);
   let r = null;
+  const tA = performance.now();
   try { r = modele.detectForVideo(trait, t); } catch (e) { return; }
+  lisser('modele', performance.now() - tA);
   let lm = null, lmn = null;
   if (r && r.landmarks && r.landmarks.length) { lmn = r.landmarks[0]; lm = lmn.map(p => [p.x * W, p.y * H, p.z * W]); }
+  const tB = performance.now();
   const img = { w: W, h: H, data: ctxT.getImageData(0, 0, W, H).data };
+  lisser('lecture', performance.now() - tB);
   let codeLumiere = null;
   if (nImages % 3 === 0) { const l = mesurerLumiere(img); lumiere = l.luma; bruit = l.bruit; codeLumiere = eclairer(seance.etape); }
   else if (affiche.code === 'lumiere') codeLumiere = 'lumiere';
   const etat = seance.image(img, lm, t, zonePx);
+  if (seance.chrono) { lisser('carte', seance.chrono.carte); lisser('mesure', seance.chrono.mesure); }
   nImages++;
   const dt = t - tPrec; if (tPrec && dt > 0) ips = 0.9 * ips + 0.1 * (1000 / dt); tPrec = t;
   tCalcul = 0.9 * tCalcul + 0.1 * (performance.now() - t0);
@@ -481,8 +489,10 @@ let dCalque = 1;           // pixels du calque par pixel CSS
 /** Après chaque image analysée : on garde le contour de la main. Le dessin, lui, suit l'écran. */
 function composer(etat, lm, img) {
   let P = null;
+  const tC = performance.now();
   if (lm) P = calculerContour(lm, img, etat);
   else if (memoire) memoire.fill(0);
+  lisser('contour', performance.now() - tC);
   scene = { etat, P, silhouette: !lm && etat.etape === 'main' };
 }
 
@@ -493,6 +503,11 @@ function peindre(maintenant) {
   peinture = requestAnimationFrame(peindre);
   gardeFou();
   if (!trait || !seance || !zonePx) return;
+  const tP = performance.now();
+  try { peindreScene(maintenant); } finally { lisser('peinture', performance.now() - tP); }
+}
+
+function peindreScene(maintenant) {
   const c = ui.calque, ctx = c.getContext('2d'), f = fond().getContext('2d');
   const k = c.width / trait.width, d = dCalque;
   f.clearRect(0, 0, c.width, c.height);
@@ -774,6 +789,7 @@ function diagnostic(etat) {
     j ? `bords ${j.okL ? 'G' : '·'}${j.okR ? 'D' : '·'} · brut ${(j.sR - j.sL).toFixed(1)} mm ${j.motif && j.motif.length ? '· ' + j.motif.join(',') : ''}` : '',
     `images ${seance.images.length} · carte ${seance.methode || '—'}${seance.horsCadre ? ' · hors cadre' : ''}`,
     `lumière ${lumiere.toFixed(0)} · grain ${bruit.toFixed(1)} · lampe ${lampe.allumee ? 'allumée' : lampe.possible ? 'éteinte' : 'absente'}${lampe.erreur ? ' (' + lampe.erreur + ')' : ''}`,
+    `temps (ms) · main ${chrono.modele.toFixed(0)} · lecture ${chrono.lecture.toFixed(0)} · carte ${chrono.carte.toFixed(0)} · mesure ${chrono.mesure.toFixed(0)} · contour ${chrono.contour.toFixed(0)} · écran ${chrono.peinture.toFixed(1)}`,
     incidents.gel || incidents.erreurs ? `gels ${incidents.gel} · erreurs ${incidents.erreurs}${incidents.message ? ' · ' + incidents.message : ''}${parImage ? '' : ' · rythme écran'}` : '',
   ].join('\n');
 }
@@ -824,7 +840,7 @@ function exportJournal() {
     video: { largeur: ui.video.videoWidth, hauteur: ui.video.videoHeight, type: enreg.type },
     traitement: { largeur: trait.width, hauteur: trait.height }, cadre: CONFIG.cadre, reglages: seance.R,
     piste, lampe: Object.assign({ forcee: LAMPE_FORCEE }, lampe), eclairage: CONFIG.eclairage,
-    bilan: seance.bilan(), resultat: dernierResultat, images: journal };
+    bilan: seance.bilan(), temps: Object.assign({ imagesParSeconde: Math.round(ips * 10) / 10 }, chrono), incidents, resultat: dernierResultat, images: journal };
 }
 async function partager() {
   if (!trait || !seance) return;
@@ -852,6 +868,7 @@ function atelier(res, panneau, liste) {
     ['Carte', b.images != null ? `suivie ${b.carteSuivie} · retrouvée ${b.carteGlobale} · rejets ${b.rejets} · hors cadre ${b.horsCadre}` : '—'],
     ['Geste', b.images != null ? `à plat ${b.plat} · retournement ${b.roulis} · dos ${b.fin} · angle max ${b.angleMax}°` : '—'],
     ['Lumière', `${lumiere.toFixed(0)} · grain ${bruit.toFixed(1)} · lampe ${lampe.allumee ? 'allumée' : lampe.possible ? 'non allumée' : 'non disponible'}${lampe.erreur ? ' (' + lampe.erreur + ')' : ''}`],
+    ['Temps par image (ms)', `main ${chrono.modele.toFixed(0)} · lecture ${chrono.lecture.toFixed(0)} · carte ${chrono.carte.toFixed(0)} · mesure ${chrono.mesure.toFixed(0)} · contour ${chrono.contour.toFixed(0)} · écran ${chrono.peinture.toFixed(1)}`],
     ['Incidents', incidents.gel || incidents.erreurs ? `caméra figée ${incidents.gel} fois · erreurs ${incidents.erreurs}${incidents.message ? ' (' + incidents.message + ')' : ''}` : 'aucun'],
     ['Pointure (valeur brute)', res.pointure ? res.pointure.brute.toFixed(2) + ' → ' + res.pointure.texte : '—'],
     ['Tour de main', f1(a.tourDeMain)], ['Largeur de paume', f1(a.largeurPaume)], ['Épaisseur', f1(a.epaisseur)],

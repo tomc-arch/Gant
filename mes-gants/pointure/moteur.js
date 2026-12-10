@@ -132,6 +132,35 @@ export function estimerFocale(Hmm2px, w, h) {
   return x > 0 ? 1 / Math.sqrt(x) : null;
 }
 
+/**
+ * Proportions vraies d'un rectangle vu en perspective (téléphone incliné au-dessus de la table) :
+ * q, quatre coins dans l'ordre du tour ; f, focale (px) ; (cx, cy), centre de l'image. Rend
+ * { rapport (grand côté / petit côté, ≥ 1), cos (écart à l'angle droit, 0 pour un vrai rectangle) },
+ * null si le quadrilatère ne peut pas être un rectangle vu de face ou de biais.
+ */
+export function proportionsVraies(q, f, cx, cy) {
+  const P = p => [p[0] - cx, p[1] - cy, 1];
+  const m1 = P(q[0]), m2 = P(q[1]), m4 = P(q[2]), m3 = P(q[3]);
+  const c14 = croix(m1, m4), d2 = dot3(croix(m2, m4), m3), d3 = dot3(croix(m3, m4), m2);
+  if (Math.abs(d2) < 1e-9 || Math.abs(d3) < 1e-9) return null;
+  const k2 = dot3(c14, m3) / d2, k3 = dot3(c14, m2) / d3;
+  if (!(k2 > 0 && k3 > 0)) return null;
+  const n2 = [k2 * m2[0] - m1[0], k2 * m2[1] - m1[1], k2 - 1], n3 = [k3 * m3[0] - m1[0], k3 * m3[1] - m1[1], k3 - 1];
+  const f2 = f * f;
+  const a2 = (n2[0] * n2[0] + n2[1] * n2[1]) / f2 + n2[2] * n2[2], a3 = (n3[0] * n3[0] + n3[1] * n3[1]) / f2 + n3[2] * n3[2];
+  if (!(a2 > 0 && a3 > 0)) return null;
+  const r = Math.sqrt(a2 / a3);
+  return { rapport: Math.max(r, 1 / r), cos: Math.abs((n2[0] * n3[0] + n2[1] * n3[1]) / f2 + n2[2] * n3[2]) / Math.sqrt(a2 * a3) };
+}
+
+/** Écart relatif aux proportions d'une carte, perspective retirée (focale : img.f, sinon celle par défaut). */
+export function ecartCarte(img, coins, r2d) {
+  const pv = proportionsVraies(coins, img.f || REGLAGES.focaleRel * Math.max(img.w, img.h), img.w / 2, img.h / 2);
+  const ratio = CARTE.L / CARTE.l;
+  if (!pv) return { ecart: Math.abs(r2d / ratio - 1), cos: 0 };
+  return { ecart: Math.abs(pv.rapport / ratio - 1), cos: pv.cos };
+}
+
 /* ------------------------------------------------------------------------------------------------
  * Lecture de l'image (RGBA) : img = { w, h, data }
  * ---------------------------------------------------------------------------------------------- */
@@ -290,8 +319,8 @@ export function affinerCarte(img, approx, bande, pas, large = true) {
     }
     const s = [0, 1, 2, 3].map(k => hyp(coins[(k + 1) % 4][0] - coins[k][0], coins[(k + 1) % 4][1] - coins[k][1]));
     const r = Math.max(s[0] + s[2], s[1] + s[3]) / Math.min(s[0] + s[2], s[1] + s[3]);
-    const ecart = Math.abs(r / (CARTE.L / CARTE.l) - 1);
-    if (ecart > 0.09) return null;
+    const { ecart, cos } = ecartCarte(img, coins, r);
+    if (ecart > 0.1 || cos > 0.2) return null;
     const force = lg.reduce((a, D) => a + D.s, 0);
     return { coins, rapport: r, cotes: s, score: force * (1 - 2 * ecart), force: force / 4, inliers: lg.reduce((a, D) => a + D.n, 0) / 160 };
   };
@@ -452,7 +481,7 @@ export function chercherCarte(img, zone, o = {}) {
   const ecartAngle = (a, b) => { const x = Math.abs(a.k - b.k) % NT; return Math.min(x, NT - x); };
   const paires = [];
   for (let i = 0; i < lignes.length; i++) for (let j = i + 1; j < lignes.length; j++) {
-    const A = lignes[i], B = lignes[j]; if (ecartAngle(A, B) > 14) continue;
+    const A = lignes[i], B = lignes[j]; if (ecartAngle(A, B) > 20) continue;   // côtés opposés : convergents en perspective
     const ec = residu(A, B.p); if (ec < 0.5 * longMin / (CARTE.L / CARTE.l) || ec > longMax * 1.05) continue;
     paires.push([A, B]);
   }
@@ -463,15 +492,17 @@ export function chercherCarte(img, zone, o = {}) {
     const ang = ecartAngle(A, B); if (ang < 60) continue;
     // écarts des deux paires : les deux dimensions de la carte (à la perspective près)
     const e1 = paires[i].ec, e2 = paires[j].ec, rr = Math.max(e1, e2) / Math.min(e1, e2);
-    if (Math.abs(rr / ratio - 1) > 0.25 || Math.max(e1, e2) < 0.8 * longMin || Math.max(e1, e2) > 1.1 * longMax) continue;
+    if (rr / ratio > 1.8 || Math.max(e1, e2) < 0.8 * longMin || Math.max(e1, e2) > 1.1 * longMax) continue;
     let coins = [intersection(A, B), intersection(B, Cc), intersection(Cc, D), intersection(D, A)];
     if (coins.some(c => !c || c[0] < 2 || c[1] < 2 || c[0] > img.w - 3 || c[1] > img.h - 3)) continue;
     const g = centreQ(coins);
     if (g[0] < zone[0] || g[1] < zone[1] || g[0] > zone[2] || g[1] > zone[3]) continue;
     const s = [0, 1, 2, 3].map(k => hyp(coins[(k + 1) % 4][0] - coins[k][0], coins[(k + 1) % 4][1] - coins[k][1]));
     const lg = Math.max(s[0] + s[2], s[1] + s[3]) / 2, ct = Math.min(s[0] + s[2], s[1] + s[3]) / 2;
-    if (lg < longMin || lg > longMax || Math.abs(lg / ct / ratio - 1) > 0.13) continue;
-    if (Math.max(s[0], s[2]) / Math.min(s[0], s[2]) > 1.25 || Math.max(s[1], s[3]) / Math.min(s[1], s[3]) > 1.25) continue;
+    if (lg < longMin || lg > longMax) continue;
+    if (Math.max(s[0], s[2]) / Math.min(s[0], s[2]) > 1.35 || Math.max(s[1], s[3]) / Math.min(s[1], s[3]) > 1.35) continue;
+    // proportions d'une carte une fois la perspective retirée : le téléphone n'est pas tenu bien à plat
+    const ec = ecartCarte(img, coins, lg / ct); if (ec.ecart > 0.13 || ec.cos > 0.2) continue;
     // appui des quatre côtés, en s'arrêtant au premier côté trop faible
     let mn = 1, som = 0, k = 0;
     for (; k < 4; k++) { const a = appui(coins[k], coins[(k + 1) % 4]); if (a < 0.45) break; mn = Math.min(mn, a); som += a; }
@@ -940,6 +971,7 @@ export class Seance {
    */
   suivreCarte(img, zone, t = 0) {
     let r = null, pred = null, methode = null;
+    img.f = this.focale(img.w, img.h);
     if (this.carte) {
       pred = this.prevoir(t);
       r = affinerCarte(img, pred, 12, 1, false); methode = 'suivi';

@@ -27,11 +27,12 @@
   var DELAY=500,cur=null,timer=null,ptr=null,foc=null;
   function rest(){return hdr.querySelector('.nav>li>a[aria-current]')||hdr.querySelector('.hl[aria-current]')}
   function mainOf(a){var li=a.closest('.nav>li');return li&&li.querySelector(':scope>a')}
-  function set(el){if(el===cur)return;cur=el;links.forEach(function(l){l.classList.toggle('u-on',l===el)})}
+  function set(el){if(el===cur)return;cur=el;links.forEach(function(l){l.classList.toggle('u-on',l===el)});
+    [].forEach.call(hdr.querySelectorAll('.nav>li.sb-keep'),function(li){li.classList.remove('sb-keep')});
+    if(el&&el.closest('.sub')){var li=el.closest('.nav>li');if(li)li.classList.add('sb-keep')}}   /* le déroulant reste ouvert pendant l'inertie d'un sous-titre */
   function refresh(){
     var d=ptr||foc;
     if(d){clearTimeout(timer);timer=null;set(d);return}
-    if(cur&&cur.closest('.sub')){var m=mainOf(cur);if(m)set(m)}   /* le déroulant se referme : on garde le menu principal */
     if(!timer&&cur!==rest()){timer=setTimeout(function(){timer=null;if(!(ptr||foc))set(rest())},DELAY)}
   }
   hdr.addEventListener('mouseover',function(e){

@@ -124,19 +124,20 @@ html.mu .nav a.u-on::after,html.mu .hl.u-on::after{transform:scaleX(1);transform
 }
 @media (prefers-reduced-motion:reduce){.nav a::after,.hl::after{transition:none}}
 
-/* ===== Mentions légales : dans le menu (sous « Marchais-Honoré » sur ordinateur, sous « Mes gants » sur mobile) ; plus de barre de pied de page ===== */
+/* ===== Mentions légales : dans le menu (bas du déroulant « Marchais-Honoré » sur ordinateur, sous « Mes gants » sur mobile) ; plus de barre de pied de page ===== */
 :root{--fh:0px}
 .foot{display:none!important}
 .nav>li.nav-ml{display:none}
 @media (max-width:760px){
-  .ml-fix{display:none}
   .nav>li.nav-ml{display:block;padding-bottom:calc(.6rem + env(safe-area-inset-bottom))}
   .nav>li.nav-ml>a{opacity:.55}
   .nav>li.nav-mg{padding-bottom:0!important}
 }
 
-/* Mentions légales sur ordinateur : lien fixe en bas à gauche (comme « Mes gants » en bas du menu mobile) */
-.ml-fix{position:fixed;left:var(--pad);bottom:1rem;z-index:50;color:var(--nuit);text-decoration:none;opacity:.55;background:var(--bg);padding:.25rem .5rem .25rem 0;transition:opacity .25s ease}
-.ml-fix:hover,.ml-fix:focus-visible{opacity:1}
+/* Mentions légales sur ordinateur : dernière ligne du déroulant « Marchais-Honoré », en gris discret, noir au survol */
+.nav .sub>li.ml-d{margin-top:1.1rem}
+.nav .sub>li.ml-d>a{opacity:.5;transition:opacity .25s ease}
+.nav .sub>li.ml-d>a:hover,.nav .sub>li.ml-d>a:focus-visible,.nav .sub>li.ml-d>a[aria-current]{opacity:1}
+@media (max-width:760px){.nav .sub>li.ml-d{display:none}}
 /* voile blanc de la moitié gauche quand un menu est déplié : plus opaque pour que les textes dessous ne se mêlent pas à ceux du menu */
 .veil{background:rgba(255,255,255,.75)!important}

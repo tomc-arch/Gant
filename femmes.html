@@ -433,7 +433,7 @@ function post(a,d){
 }
 function b64(s){var bin=atob(s),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
 function loadBin(name){
-  return fetch('prive/'+name+'.bin',{cache:'force-cache'}).then(function(r){if(!r.ok)throw new Error('bin');return r.arrayBuffer()}).then(function(buf){
+  return fetch('prive/'+name+'.bin',{cache:name.indexOf('contenu')===0?'no-cache':'force-cache'}).then(function(r){if(!r.ok)throw new Error('bin');return r.arrayBuffer()}).then(function(buf){
     return crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(buf,0,12)},S.key,new Uint8Array(buf,12));
   });
 }

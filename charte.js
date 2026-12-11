@@ -18,3 +18,30 @@
   if(b)b.addEventListener('click',closeAll);
   if(mq.addEventListener)mq.addEventListener('change',closeAll);
 })();
+
+/* Menu ordinateur : un seul titre souligné, avec une demi-seconde d'inertie quand on quitte un titre.
+   Viser un autre titre souligne celui-ci tout de suite ; l'inertie ne joue que si l'on ne vise plus rien. */
+(function(){
+  var hdr=document.querySelector('header');if(!hdr)return;
+  var links=[].slice.call(hdr.querySelectorAll('.nav a, .hl'));if(!links.length)return;
+  var DELAY=500,cur=null,timer=null,ptr=null,foc=null;
+  function rest(){return hdr.querySelector('.nav>li>a[aria-current]')||hdr.querySelector('.hl[aria-current]')}
+  function mainOf(a){var li=a.closest('.nav>li');return li&&li.querySelector(':scope>a')}
+  function set(el){if(el===cur)return;cur=el;links.forEach(function(l){l.classList.toggle('u-on',l===el)})}
+  function refresh(){
+    var d=ptr||foc;
+    if(d){clearTimeout(timer);timer=null;set(d);return}
+    if(cur&&cur.closest('.sub')){var m=mainOf(cur);if(m)set(m)}   /* le déroulant se referme : on garde le menu principal */
+    if(!timer&&cur!==rest()){timer=setTimeout(function(){timer=null;if(!(ptr||foc))set(rest())},DELAY)}
+  }
+  hdr.addEventListener('mouseover',function(e){
+    var t=e.target.closest&&e.target.closest('.nav a, .hl');
+    if(!t){var li=e.target.closest&&e.target.closest('.nav>li');t=li&&li.querySelector(':scope>a')}
+    ptr=t||null;refresh();
+  });
+  hdr.addEventListener('mouseleave',function(){ptr=null;refresh()});
+  hdr.addEventListener('focusin',function(e){var t=e.target.closest&&e.target.closest('.nav a, .hl');foc=(t&&t.matches(':focus-visible'))?t:null;refresh()});
+  hdr.addEventListener('focusout',function(){foc=null;refresh()});
+  set(rest());
+  document.documentElement.classList.add('mu');
+})();

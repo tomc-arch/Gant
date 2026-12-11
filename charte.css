@@ -102,14 +102,16 @@ header.hide{box-shadow:none}
 .nav a::after,.hl::after{content:"";position:absolute;left:0;right:0;bottom:calc(-.08em - 1px);height:1px;background:currentColor;transform:scaleX(0);transform-origin:100% 50%;transition:transform .22s cubic-bezier(.4,0,.2,1);pointer-events:none}
 .hl::after{bottom:auto;top:calc(50% + .684em)}
 @media (min-width:761px){
+/* Sans script (html sans .mu) : le soulignement suit le survol. Avec charte.js : il suit .u-on, avec inertie. */
 /* 1. le titre visé (souris ou clavier) */
-.nav a:hover::after,.nav a:focus-visible::after,.hl:hover::after,.hl:focus-visible::after{transform:scaleX(1);transform-origin:0 50%}
+html:not(.mu) .nav a:hover::after,html:not(.mu) .nav a:focus-visible::after,html:not(.mu) .hl:hover::after,html:not(.mu) .hl:focus-visible::after{transform:scaleX(1);transform-origin:0 50%}
 /* 2. le menu principal dont on parcourt le déroulant, tant qu'aucun sous-menu n'est visé */
-.nav>li:hover:not(:has(.sub a:hover,.sub a:focus-visible))>a::after,
-.nav>li:has(>a:focus-visible):not(:has(.sub a:focus-visible))>a::after{transform:scaleX(1);transform-origin:0 50%}
+html:not(.mu) .nav>li:hover:not(:has(.sub a:hover,.sub a:focus-visible))>a::after,
+html:not(.mu) .nav>li:has(>a:focus-visible):not(:has(.sub a:focus-visible))>a::after{transform:scaleX(1);transform-origin:0 50%}
 /* 3. au repos (rien de visé dans l'en-tête) : la rubrique courante */
-header:not(:has(.nav>li:hover,.nav a:focus-visible,.hl:hover,.hl:focus-visible)) .nav>li>a[aria-current]::after,
-header:not(:has(.nav>li:hover,.nav a:focus-visible,.hl:hover,.hl:focus-visible)) .hl[aria-current]::after{transform:scaleX(1);transform-origin:0 50%}
+html:not(.mu) header:not(:has(.nav>li:hover,.nav a:focus-visible,.hl:hover,.hl:focus-visible)) .nav>li>a[aria-current]::after,
+html:not(.mu) header:not(:has(.nav>li:hover,.nav a:focus-visible,.hl:hover,.hl:focus-visible)) .hl[aria-current]::after{transform:scaleX(1);transform-origin:0 50%}
+html.mu .nav a.u-on::after,html.mu .hl.u-on::after{transform:scaleX(1);transform-origin:0 50%}
 }
 @media (max-width:760px){
   /* menu mobile : sous-menus repliés ; un toucher sur le menu principal les déplie (charte.js, classe sb-open) */

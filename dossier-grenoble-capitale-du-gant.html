@@ -60,6 +60,13 @@ header.open{background:var(--bg)}
 .hl{font-family:var(--sans);font-size:var(--nav);font-weight:300;letter-spacing:.025em;color:inherit;text-decoration:none;line-height:calc(var(--w)*52/400);text-underline-offset:.32em;text-decoration-thickness:1px;white-space:nowrap}
 .hl:hover,.hl:focus-visible,.hl[aria-current]{text-decoration:underline}
 /* « Mes gants » : en haut à droite sur ordinateur, tout en bas du menu sur mobile */
+/* mobile : les sous-menus ne se déroulent qu'au toucher de leur menu */
+@media (max-width:760px){
+.nav>li.has-sub>a::after{content:"";display:inline-block;width:6px;height:6px;margin-left:.7rem;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:translateY(-3px) rotate(45deg);transition:transform .35s ease}
+.nav>li.has-sub.open>a::after{transform:translateY(1px) rotate(-135deg)}
+.nav>li.has-sub>.sub{display:block;max-height:0;overflow:hidden;padding-top:0;padding-bottom:0;transition:max-height .4s cubic-bezier(.22,1,.36,1)}
+.nav>li.has-sub.open>.sub{max-height:14rem}
+}
 .nav>li.nav-mg{display:none}
 @media (max-width:760px){.hr .hl{display:none}.nav>li.nav-mg{display:block;margin-top:auto;padding-top:2.2rem;padding-bottom:calc(.6rem + env(safe-area-inset-bottom))}}
 .sub{position:absolute;left:0;top:calc(var(--w)*52/400 + 1.9rem);list-style:none;display:none;min-width:8rem;padding:0 1.6rem .9rem 0}
@@ -342,5 +349,6 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
   });
 })();
 </script>
+<script>(function(){var m=window.matchMedia('(max-width:760px)'),L=[].slice.call(document.querySelectorAll('.nav>li.has-sub'));L.forEach(function(li){var a=li.querySelector('a');if(li.querySelector('.sub [aria-current]'))li.classList.add('open');a.setAttribute('aria-expanded',li.classList.contains('open')?'true':'false');a.addEventListener('click',function(e){if(!m.matches)return;e.preventDefault();var o=!li.classList.contains('open');L.forEach(function(x){x.classList.remove('open');x.querySelector('a').setAttribute('aria-expanded','false')});if(o){li.classList.add('open');a.setAttribute('aria-expanded','true')}})})})();</script>
 </body>
 </html>

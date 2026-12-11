@@ -86,9 +86,9 @@ const TEXTES = {
 const RAISONS = {
   camera: 'L’appareil photo n’est pas accessible. Autorisez-le pour cette page dans les réglages du navigateur, puis recommencez.',
   preparation: 'La page n’a pas pu se préparer. Vérifiez votre connexion, puis recommencez.',
-  ordinateur: 'La pointure se relève avec l’appareil photo d’un téléphone. Ouvrez cette page sur votre téléphone.',
+  ordinateur: 'La taille de main Marchais-Honoré se relève avec l’appareil photo d’un téléphone. Ouvrez cette page sur votre téléphone.',
   geste: 'Le geste n’a pas été vu en entier. Faites rouler la main lentement sur le petit doigt, jusqu’à poser le dos de la main sur la table, sans quitter l’image.',
-  mesure: 'Les relevés ne concordent pas assez pour vous donner une pointure sûre. Une table unie et plus sombre, et une lumière plus franche, aident beaucoup.',
+  mesure: 'Les relevés ne concordent pas assez pour vous donner une taille de main Marchais-Honoré sûre. Une table unie et plus sombre, et une lumière plus franche, aident beaucoup.',
   duree: 'Le relevé a pris trop de temps. Vous pouvez recommencer, ou demander conseil à un gantier.',
   arret: 'Le relevé a été interrompu.',
 };
@@ -141,7 +141,7 @@ function detailMains() {
 function lienGantier(pointure) {
   const corps = pointure
     ? `Bonjour,\n\nLa page « Ma pointure de main » m’indique la taille de main Marchais-Honoré ${pointure} (${detailMains()}). J’aimerais en parler avec un gantier.\n\n`
-    : 'Bonjour,\n\nJ’aimerais connaître ma pointure de main avec l’aide d’un gantier.\n\n';
+    : 'Bonjour,\n\nJ’aimerais connaître ma taille de main Marchais-Honoré avec l’aide d’un gantier.\n\n';
   return `mailto:${CONFIG.contact}?subject=${encodeURIComponent('Ma pointure de main')}&body=${encodeURIComponent(corps)}`;
 }
 function majGantier(pointure) { document.querySelectorAll('.pt-gantier').forEach(a => { a.href = lienGantier(pointure); }); }
@@ -1012,11 +1012,22 @@ function dessinerQr(jeton) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
   return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="#212c59"/></svg>`;
 }
+function chargerVisuel() {                // le visuel de la page : images/pointure_bureau.(png|jpg|webp) ; sinon le gabarit gris reste
+  const el = $('#ptBimg'); if (!el || el.dataset.essai) return; el.dataset.essai = '1';
+  const ext = ['png', 'jpg', 'webp'], n = el.dataset.slot; let i = 0;
+  (function suite() {
+    if (i >= ext.length) return;
+    const im = new Image(), u = '../images/' + n + '.' + ext[i++];
+    im.onload = () => { el.style.backgroundImage = `url("${u}")`; };
+    im.onerror = suite; im.src = u;
+  })();
+}
 function montrerBureau() {
   $('#ptBureauSalut').textContent = salutation(identite());
   const bq = $('#ptBq'), qr = $('#ptQr'), sans = $('#ptBsans');
   bq.hidden = true; sans.hidden = true; qr.innerHTML = ''; qr.classList.add('att');
   ecran('bureau');
+  chargerVisuel();
   Promise.all([jetonRelais(), chargerQr()]).then(([j, ok]) => {
     if (!j || !ok) { bq.hidden = true; sans.hidden = false; return; }
     qr.innerHTML = dessinerQr(j); qr.classList.remove('att'); bq.hidden = false;
@@ -1086,11 +1097,13 @@ acces.champ.addEventListener('input', () => {
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
 $('#ptRelaisSuite').addEventListener('click', () => ecran('accueil'));
+$('#ptBretry').addEventListener('click', () => { try { sessionStorage.removeItem(CLE_ACCES); sessionStorage.removeItem(CLE_RELAIS); } catch (e) {} location.reload(); });
+const relaisTente = () => { try { return sessionStorage.getItem(CLE_RELAIS) !== null; } catch (e) { return true; } };
 const jetonUrl = (location.hash.match(/^#r=([A-Za-z0-9_-]{8,80})$/) || [])[1];
 if (jetonUrl) {                                  // arrivée par le code QR : le jeton quitte l'adresse tout de suite
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   arriverParRelais(jetonUrl);
-} else if (window.__ptEssai || accesValide()) entrer();   // essais hors ligne, ou code déjà saisi pendant la visite
+} else if (window.__ptEssai || (accesValide() && (TACTILE || ATELIER || relaisTente()))) entrer();   // essais hors ligne, ou code déjà saisi pendant la visite
 else {
   try { if (API) fetch(API, { mode: 'no-cors' }).catch(() => {}); } catch (e) {}   // réveille le serveur pendant que l'on tape le code
   ecran('acces'); setTimeout(() => { try { acces.champ.focus({ preventScroll: true }); } catch (e) {} }, 300); }

@@ -1038,22 +1038,31 @@ function montrerBureau() {
   }).catch(() => { bq.hidden = true; sans.hidden = false; });
   bq.hidden = false;       // la barre de chargement du cadre, le temps d'obtenir le jeton
 }
+// le rideau d'ouverture de l'accueil couvre l'échange du jeton, puis se lève (3,3 s au moins, comme à l'accueil)
+const RIDEAU_MIN = 3300;
+function leverRideau(debut) {
+  const racine = document.documentElement, rideau = $('#ptRideau'), splash = $('#ptSplash');
+  if (!racine.classList.contains('rel') || !rideau) return;
+  setTimeout(() => {
+    splash.classList.add('out'); rideau.classList.add('up'); racine.classList.add('lift');
+    setTimeout(() => { splash.remove(); rideau.remove(); racine.classList.remove('rel'); }, 1300);
+  }, Math.max(0, RIDEAU_MIN - (performance.now() - debut)));
+}
 function arriverParRelais(jeton) {
-  acces.champ.readOnly = true; acces.gate.classList.add('chk');
+  const debut = performance.now();
+  setTimeout(() => leverRideau(debut - 4700), 8000);                // garde-fou : le rideau se lève quoi qu'il arrive
   demander('relais_ouvrir', { jeton }).then(d => {
     if (!(d && d.ok)) throw new Error('relais');
     memoriserAcces(d);
-    acces.gate.classList.add('ok');
-    setTimeout(() => {
-      const p = prenomPropre(d.prenom);
-      $('#ptRelaisTitre').textContent = 'Suite à votre connexion sur ordinateur' + (p ? ', ' + p + ',' : ',') + ' la mesure se poursuit ici.';
-      ecran('relais');
-      setTimeout(() => { preparerModele().catch(() => {}); }, 600);     // le modèle de la main se prépare pendant la lecture
-    }, 280);
+    const p = prenomPropre(d.prenom);
+    $('#ptRelaisTitre').textContent = 'Suite à votre connexion sur ordinateur' + (p ? ', ' + p + ',' : ',') + ' la mesure se poursuit ici.';
+    ecran('relais');                                                // sous le rideau : rien d'autre ne s'affiche
+    setTimeout(() => { preparerModele().catch(() => {}); }, 600);   // le modèle de la main se prépare pendant la lecture
+    leverRideau(debut);
   }).catch(() => {
-    acces.gate.classList.remove('chk'); acces.champ.readOnly = false;
     messageAcces('Ce lien n’est plus valable. Saisissez votre code.');
-    try { acces.champ.focus({ preventScroll: true }); } catch (e) {}
+    leverRideau(debut);
+    setTimeout(() => { try { acces.champ.focus({ preventScroll: true }); } catch (e) {} }, 1400);
   });
 }
 function retourRegistre() {

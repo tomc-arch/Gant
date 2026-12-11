@@ -1022,6 +1022,27 @@ function chargerVisuel() {                // le visuel de la page : images/point
     im.onerror = suite; im.src = u;
   })();
 }
+/* La légende s'écrit lettre à lettre, comme tapée à l'écran, avec un curseur qui clignote puis s'efface. */
+function ecrireTexte(el) {
+  if (!el || el.dataset.ecrit) return; el.dataset.ecrit = '1';
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const texte = el.textContent, lettres = [];
+  el.textContent = '';
+  texte.split(/(\s+)/).forEach(m => {
+    if (!m) return;
+    if (/^\s+$/.test(m)) { el.appendChild(document.createTextNode(' ')); return; }
+    const mot = document.createElement('span'); mot.style.whiteSpace = 'nowrap';
+    for (const ch of m) { const c = document.createElement('span'); c.textContent = ch; c.style.opacity = '0'; mot.appendChild(c); lettres.push(c); }
+    el.appendChild(mot);
+  });
+  const car = document.createElement('i'); car.className = 'pt-car'; car.setAttribute('aria-hidden', 'true');
+  let k = 0;
+  (function pas() {
+    if (k >= lettres.length) { setTimeout(() => car.remove(), 1400); return; }
+    const c = lettres[k++]; c.style.opacity = '1'; c.after(car);
+    setTimeout(pas, 12 + Math.random() * 14 + (/[.,:]/.test(c.textContent) ? 130 : 0));
+  })();
+}
 function montrerBureau() {
   $('#ptBureauSalut').textContent = salutation(identite());
   const bq = $('#ptBq'), qr = $('#ptQr'), sans = $('#ptBsans');
@@ -1032,9 +1053,12 @@ function montrerBureau() {
   void bureau.offsetWidth;
   requestAnimationFrame(() => requestAnimationFrame(() => bureau.classList.add('go')));
   chargerVisuel();
+  const t0 = performance.now();
+  setTimeout(() => ecrireTexte($('#ptBq .pt-bl b')), 1250);                 // la légende s'écrit quand le bloc du QR apparaît
   Promise.all([jetonRelais(), chargerQr()]).then(([j, ok]) => {
     if (!j || !ok) { bq.hidden = true; sans.hidden = false; return; }
     qr.innerHTML = dessinerQr(j); qr.classList.remove('att'); bq.hidden = false;
+    setTimeout(() => qr.classList.add('flash'), Math.max(1250 - (performance.now() - t0), 0));   // un éclat sur le code, pour dire qu'il se flashe
   }).catch(() => { bq.hidden = true; sans.hidden = false; });
   bq.hidden = false;       // la barre de chargement du cadre, le temps d'obtenir le jeton
 }

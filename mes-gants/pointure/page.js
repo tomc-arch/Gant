@@ -964,8 +964,8 @@ function ouvrir(code) {
     });
   });
 }
-// accès « Mes gants » : valable le temps d'une visite (30 min), pour passer du registre à la mesure sans redemander le code
-const CLE_ACCES = 'mhg', CLE_CODE = 'mhc', CLE_RETOUR = 'mhr', DUREE_ACCES = 30 * 60 * 1000;
+// accès « Mes gants » : valable le temps d'une visite (20 min), pour passer du registre à la mesure sans redemander le code
+const CLE_ACCES = 'mhg', CLE_CODE = 'mhc', CLE_RETOUR = 'mhr', DUREE_ACCES = 20 * 60 * 1000;
 function accesValide() {
   try {
     const t = +sessionStorage.getItem(CLE_ACCES), ok = !!t && Date.now() - t < DUREE_ACCES && Date.now() >= t;

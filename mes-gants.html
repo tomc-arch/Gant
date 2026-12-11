@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>/* registre privé : sans code saisi pendant la visite, on passe par l'écran du code puis on revient ici (avec ?ref= le cas échéant) */
-(function(){var ok=false;try{var t=+sessionStorage.getItem('mhg');ok=!!t&&Date.now()-t<1800000&&Date.now()>=t}catch(e){}
+(function(){var ok=false;try{var t=+sessionStorage.getItem('mhg');ok=!!t&&Date.now()-t<1200000&&Date.now()>=t}catch(e){}
 if(!ok){try{sessionStorage.setItem('mhr',location.search||'')}catch(e){}location.replace('mes-gants/pointure.html')}
 window.addEventListener('pageshow',function(e){if(e.persisted&&!ok)location.reload()})})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">

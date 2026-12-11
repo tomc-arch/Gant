@@ -452,8 +452,8 @@ function loadImg(name,img){
   }).catch(function(){});
 }
 
-/* ---------- session partagée : un seul code par visite (30 min), valable sur Femmes, Hommes et Mes gants ---------- */
-var SK='mhs',DUREE=30*60*1000;
+/* ---------- session partagée : un seul code par visite (20 min), valable sur Femmes, Hommes et Mes gants ---------- */
+var SK='mhs',DUREE=20*60*1000;
 function sess(){try{var s=JSON.parse(sessionStorage.getItem(SK)||'null');if(s&&s.code&&s.cle&&s.t&&Date.now()>=s.t&&Date.now()-s.t<DUREE)return s}catch(e){}return null}
 function remember(){
   try{

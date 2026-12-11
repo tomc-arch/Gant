@@ -925,22 +925,39 @@ function demander(action, donnees) {
     body: JSON.stringify(Object.assign({ action }, donnees)), signal: ctl.signal })
     .then(r => { clearTimeout(tm); return r.json(); });
 }
-async function ouvrir(code) {
-  let erreur = 'net';
-  for (const genre of GENRES) {
-    const d = await demander('prive_ouvrir', { code, genre });
-    if (d && d.ok && d.cle) return d;
-    erreur = (d && d.error) || 'net';
-    if (erreur === 'locked') break;
-  }
-  throw new Error(erreur);
+// les deux registres sont interrogés en même temps : le premier qui reconnaît le code ouvre l'accès
+function ouvrir(code) {
+  return new Promise((resolve, reject) => {
+    let restants = GENRES.length, erreur = 'net', fini = false;
+    GENRES.forEach(genre => {
+      demander('prive_ouvrir', { code, genre }).then(d => {
+        if (fini) return;
+        if (d && d.ok && d.cle) { fini = true; return resolve(d); }
+        const e = (d && d.error) || 'net';
+        if (e === 'locked') { fini = true; return reject(new Error('locked')); }
+        if (erreur === 'net' || e === 'code') erreur = e;
+      }).catch(() => {}).then(() => {
+        if (!fini && --restants === 0) { fini = true; reject(new Error(erreur)); }
+      });
+    });
+  });
+}
+// accès « Mes gants » : valable le temps d'une visite (30 min), pour passer du registre à la mesure sans redemander le code
+const CLE_ACCES = 'mhg', CLE_RETOUR = 'mhr', DUREE_ACCES = 30 * 60 * 1000;
+function accesValide() {
+  try { const t = +sessionStorage.getItem(CLE_ACCES); return !!t && Date.now() - t < DUREE_ACCES && Date.now() >= t; } catch (e) { return false; }
+}
+function memoriserAcces() { try { sessionStorage.setItem(CLE_ACCES, String(Date.now())); } catch (e) {} }
+function retourRegistre() {
+  try { const r = sessionStorage.getItem(CLE_RETOUR); if (r !== null) { sessionStorage.removeItem(CLE_RETOUR); return r; } } catch (e) {}
+  return null;
 }
 function messageAcces(t) { acces.msg.textContent = t || ''; acces.msg.classList.toggle('on', !!t); }
 function refusAcces(err) {
   messageAcces(err === 'locked' ? 'Trop d’essais. Réessayez dans quelques minutes.'
     : (err === 'code' || err === 'invalid' ? 'Code incorrect.' : 'Connexion impossible. Réessayez.'));
   acces.gate.classList.remove('chk'); acces.gate.classList.add('bad');
-  setTimeout(() => { acces.gate.classList.remove('bad'); acces.champ.value = ''; acces.barre.style.transform = 'scaleX(0)'; acces.champ.focus(); }, 520);
+  setTimeout(() => { acces.gate.classList.remove('bad'); acces.champ.value = ''; acces.barre.style.transform = 'scaleX(0)'; acces.champ.focus(); }, 300);
 }
 function entrer() {
   ecran('accueil');
@@ -954,8 +971,16 @@ acces.champ.addEventListener('input', () => {
   if (v.length === 4 && !acces.occupe) {
     acces.occupe = true; acces.champ.readOnly = true; acces.gate.classList.add('chk');
     ouvrir(v).then(() => {
-      acces.gate.classList.add('out');
-      setTimeout(entrer, 500);
+      memoriserAcces();
+      acces.gate.classList.add('ok');                       // la barre se referme, nette…
+      setTimeout(() => {
+        acces.gate.classList.add('out');                    // …puis l'accès s'ouvre
+        setTimeout(() => {
+          const r = retourRegistre();
+          if (r !== null) location.href = '../mes-gants.html' + r;   // on venait du registre : on y retourne
+          else entrer();
+        }, 380);
+      }, 280);
     }).catch(e => {
       const m = e && e.message;
       refusAcces(['code', 'locked', 'invalid'].includes(m) ? m : 'net');
@@ -965,5 +990,7 @@ acces.champ.addEventListener('input', () => {
 // rien n'est conservé : revenir sur la page par « précédent » referme l'accès
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
-if (window.__ptEssai) entrer();               // essais hors ligne : pas de registre
-else { ecran('acces'); setTimeout(() => { try { acces.champ.focus({ preventScroll: true }); } catch (e) {} }, 300); }
+if (window.__ptEssai || accesValide()) entrer();   // essais hors ligne, ou code déjà saisi pendant la visite
+else {
+  try { if (API) fetch(API, { mode: 'no-cors' }).catch(() => {}); } catch (e) {}   // réveille le serveur pendant que l'on tape le code
+  ecran('acces'); setTimeout(() => { try { acces.champ.focus({ preventScroll: true }); } catch (e) {} }, 300); }

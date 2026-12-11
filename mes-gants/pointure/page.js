@@ -66,9 +66,9 @@ const LAMPE_FORCEE = ATELIER && params.has('lampe') ? params.get('lampe') === '1
 let MAIN_D = '';
 
 const TEXTES = {
-  carte: ['Posez la carte à plat dans le cadre.', 'Le téléphone à une trentaine de centimètres au-dessus.'],
-  'carte-tenir': ['La carte est en place.', 'Le téléphone peut bouger un peu : gardez-la dans le cadre.'],
-  'carte-perdue': ['Gardez la carte dans le cadre.', 'Elle sert d’étalon pendant tout le geste.'],
+  carte: ['Posez la carte à plat sur la table, en bas de l’image.', 'Le téléphone à une trentaine de centimètres au-dessus.'],
+  'carte-tenir': ['La carte est en place.', 'Le téléphone peut bouger un peu : gardez-la dans l’image.'],
+  'carte-perdue': ['Gardez la carte dans l’image.', 'Elle sert d’étalon pendant tout le geste.'],
   lampe: ['La lampe du téléphone s’allume.', 'La pièce est un peu sombre : elle éclaire la table.'],
   main: ['Posez la main à plat, au-dessus de la carte.', 'Suivez la silhouette : doigts serrés, pouce bien écarté.'],
   pouce: ['Écartez bien le pouce.', 'Les autres doigts restent serrés.'],
@@ -574,6 +574,7 @@ function fond() {
  * montre quoi y mettre. Ensuite le cadre s'efface à demi ; il revient si la carte en sort ou se perd.
  */
 function cadre(ctx, k, d, vue, alerte) {
+  return;       // plus de cadre ni de carte dessinée : l'image reste nette, et la carte de la Maison recouvre celle du client dès qu'elle est vue
   const z = zonePx.map(v => v * k), ph = 0.55 + 0.45 * Math.sin(performance.now() / 420);
   const q = [[z[0], z[1]], [z[2], z[1]], [z[2], z[3]], [z[0], z[3]]];
   ctx.save();
@@ -967,7 +968,6 @@ function verifierCamera() {
   } catch (e) { /* non pris en charge : on le saura au premier essai */ }
 }
 verifierCamera();
-$('#ptArret').addEventListener('click', () => interrompre('arret'));
 $('#ptRecommencer').addEventListener('click', recommencer);
 $('#ptAutreBtn').addEventListener('click', () => {          // l'autre main, directement : les consignes ont déjà été lues
   const autre = main === 'gauche' ? 'droite' : 'gauche', r = document.querySelector(`input[name="main"][value="${autre}"]`);

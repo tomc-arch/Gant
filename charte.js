@@ -1,22 +1,10 @@
-/* Menu mobile : les sous-menus ne se déplient qu'au toucher du menu principal correspondant. */
+/* Menu mobile : les sous-menus sont repliés à l'arrivée et à chaque réouverture du menu (le dépliage au toucher est géré dans chaque page, classe .open). */
 (function(){
-  var mq=window.matchMedia('(max-width:760px)');
   var items=[].slice.call(document.querySelectorAll('.nav>li.has-sub'));
-  function closeAll(){items.forEach(function(li){li.classList.remove('sb-open');var a=li.querySelector(':scope>a');if(a)a.setAttribute('aria-expanded','false')})}
-  items.forEach(function(li){
-    var a=li.querySelector(':scope>a');if(!a)return;
-    a.setAttribute('aria-expanded','false');
-    a.addEventListener('click',function(e){
-      if(!mq.matches)return;
-      e.preventDefault();
-      var open=!li.classList.contains('sb-open');
-      closeAll();
-      if(open){li.classList.add('sb-open');a.setAttribute('aria-expanded','true')}
-    });
-  });
+  function closeAll(){items.forEach(function(li){li.classList.remove('open');var a=li.querySelector(':scope>a');if(a)a.setAttribute('aria-expanded','false')})}
+  if(window.matchMedia('(max-width:760px)').matches)closeAll();
   var b=document.getElementById('burger');
   if(b)b.addEventListener('click',closeAll);
-  if(mq.addEventListener)mq.addEventListener('change',closeAll);
 })();
 
 /* Menu ordinateur : un seul titre souligné, avec une demi-seconde d'inertie quand on quitte un titre.

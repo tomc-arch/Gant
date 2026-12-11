@@ -947,7 +947,78 @@ const CLE_ACCES = 'mhg', CLE_RETOUR = 'mhr', DUREE_ACCES = 30 * 60 * 1000;
 function accesValide() {
   try { const t = +sessionStorage.getItem(CLE_ACCES); return !!t && Date.now() - t < DUREE_ACCES && Date.now() >= t; } catch (e) { return false; }
 }
-function memoriserAcces() { try { sessionStorage.setItem(CLE_ACCES, String(Date.now())); } catch (e) {} }
+const CLE_IDENT = 'mhp', CLE_RELAIS = 'mhj', TACTILE = navigator.maxTouchPoints > 0;
+function memoriserAcces(d) {
+  try {
+    sessionStorage.setItem(CLE_ACCES, String(Date.now()));
+    if (d) sessionStorage.setItem(CLE_IDENT, JSON.stringify({ prenom: String(d.prenom || ''), civ: String(d.civ || '') }));
+  } catch (e) {}
+}
+function identite() { try { return JSON.parse(sessionStorage.getItem(CLE_IDENT) || 'null') || {}; } catch (e) { return {}; } }
+function prenomPropre(p) { p = String(p || '').trim(); return p ? p.charAt(0).toUpperCase() + p.slice(1) : ''; }
+function salutation(id) {
+  const p = prenomPropre(id.prenom);
+  return (id.civ === 'F' ? 'Chère ' : id.civ === 'M' ? 'Cher ' : 'Bonjour ') + p + ',';
+}
+
+/* Relais ordinateur → téléphone : un jeton à usage unique, créé par le registre au moment du code, porté par un code QR.
+ * Le jeton n'est pas le code d'accès : il ne sert qu'une fois, pendant 30 minutes, et n'ouvre que « Mes gants ». */
+let relaisPromesse = null;
+function creerRelais(code) {
+  relaisPromesse = demander('relais_creer', { code })
+    .then(d => { const j = d && d.ok && d.jeton ? String(d.jeton) : ''; try { sessionStorage.setItem(CLE_RELAIS, j); } catch (e) {} return j; })
+    .catch(() => '');
+}
+function jetonRelais() {
+  const lu = () => { try { return sessionStorage.getItem(CLE_RELAIS) || ''; } catch (e) { return ''; } };
+  if (!relaisPromesse) return Promise.resolve(lu());
+  return Promise.race([relaisPromesse, new Promise(r => setTimeout(() => r(''), 4000))]).then(j => j || lu());
+}
+function chargerQr() {
+  if (window.qrcode) return Promise.resolve(true);
+  return new Promise(ok => {
+    const sc = document.createElement('script');
+    sc.src = new URL('./qr.js?v=20261211d', import.meta.url).href;
+    sc.onload = () => ok(!!window.qrcode); sc.onerror = () => ok(false);
+    document.head.appendChild(sc);
+  });
+}
+function dessinerQr(jeton) {
+  const u = new URL('pointure.html', location.href); u.search = ''; u.hash = 'r=' + jeton;
+  const q = window.qrcode(0, 'M'); q.addData(u.href); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="#212c59"/></svg>`;
+}
+function montrerBureau() {
+  $('#ptBureauSalut').textContent = salutation(identite());
+  const bq = $('#ptBq'), qr = $('#ptQr'), sans = $('#ptBsans');
+  bq.hidden = true; sans.hidden = true; qr.innerHTML = ''; qr.classList.add('att');
+  ecran('bureau');
+  Promise.all([jetonRelais(), chargerQr()]).then(([j, ok]) => {
+    if (!j || !ok) { bq.hidden = true; sans.hidden = false; return; }
+    qr.innerHTML = dessinerQr(j); qr.classList.remove('att'); bq.hidden = false;
+  }).catch(() => { bq.hidden = true; sans.hidden = false; });
+  bq.hidden = false;       // la barre de chargement du cadre, le temps d'obtenir le jeton
+}
+function arriverParRelais(jeton) {
+  acces.champ.readOnly = true; acces.gate.classList.add('chk');
+  demander('relais_ouvrir', { jeton }).then(d => {
+    if (!(d && d.ok)) throw new Error('relais');
+    memoriserAcces(d);
+    acces.gate.classList.add('ok');
+    setTimeout(() => {
+      const p = prenomPropre(d.prenom);
+      $('#ptRelaisTitre').textContent = 'Suite à votre connexion sur ordinateur' + (p ? ', ' + p + ',' : ',') + ' la mesure se poursuit ici.';
+      ecran('relais');
+      setTimeout(() => { preparerModele().catch(() => {}); }, 600);     // le modèle de la main se prépare pendant la lecture
+    }, 280);
+  }).catch(() => {
+    acces.gate.classList.remove('chk'); acces.champ.readOnly = false;
+    messageAcces('Ce lien n’est plus valable. Saisissez votre code.');
+    try { acces.champ.focus({ preventScroll: true }); } catch (e) {}
+  });
+}
 function retourRegistre() {
   try { const r = sessionStorage.getItem(CLE_RETOUR); if (r !== null) { sessionStorage.removeItem(CLE_RETOUR); return r; } } catch (e) {}
   return null;
@@ -960,6 +1031,7 @@ function refusAcces(err) {
   setTimeout(() => { acces.gate.classList.remove('bad'); acces.champ.value = ''; acces.barre.style.transform = 'scaleX(0)'; acces.champ.focus(); }, 300);
 }
 function entrer() {
+  if (!TACTILE && !ATELIER && !window.__ptEssai) return montrerBureau();     // ordinateur : on poursuit sur le téléphone
   ecran('accueil');
   // le modèle de la main se prépare pendant que l'on lit l'accueil (une vingtaine de Mo, une seule fois)
   setTimeout(() => { preparerModele().catch(() => {}); }, 600);
@@ -970,8 +1042,9 @@ acces.champ.addEventListener('input', () => {
   acces.barre.style.transform = `scaleX(${v.length / 4})`; messageAcces('');
   if (v.length === 4 && !acces.occupe) {
     acces.occupe = true; acces.champ.readOnly = true; acces.gate.classList.add('chk');
-    ouvrir(v).then(() => {
-      memoriserAcces();
+    ouvrir(v).then(d => {
+      memoriserAcces(d);
+      if (!TACTILE) creerRelais(v);                         // pendant que l'accès s'ouvre, le jeton du code QR se prépare
       acces.gate.classList.add('ok');                       // la barre se referme, nette…
       setTimeout(() => {
         acces.gate.classList.add('out');                    // …puis l'accès s'ouvre
@@ -990,7 +1063,12 @@ acces.champ.addEventListener('input', () => {
 // rien n'est conservé : revenir sur la page par « précédent » referme l'accès
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
-if (window.__ptEssai || accesValide()) entrer();   // essais hors ligne, ou code déjà saisi pendant la visite
+$('#ptRelaisSuite').addEventListener('click', () => ecran('accueil'));
+const jetonUrl = (location.hash.match(/^#r=([A-Za-z0-9_-]{8,80})$/) || [])[1];
+if (jetonUrl) {                                  // arrivée par le code QR : le jeton quitte l'adresse tout de suite
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  arriverParRelais(jetonUrl);
+} else if (window.__ptEssai || accesValide()) entrer();   // essais hors ligne, ou code déjà saisi pendant la visite
 else {
   try { if (API) fetch(API, { mode: 'no-cors' }).catch(() => {}); } catch (e) {}   // réveille le serveur pendant que l'on tape le code
   ecran('acces'); setTimeout(() => { try { acces.champ.focus({ preventScroll: true }); } catch (e) {} }, 300); }

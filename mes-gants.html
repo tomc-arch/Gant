@@ -115,6 +115,9 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 .mg.has .mg-edit{display:grid}
 .mg-edit svg{width:20px;height:20px;display:block}
 .mg-pt{margin-top:16px}
+.mg-nav{display:none;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:clamp(14px,2.2vh,22px)}
+.mg.has .mg-nav{display:flex}
+.mg-nav a,.mg-nav button{background:none;border:0;padding:0;margin:0;color:var(--mgn);cursor:pointer;text-decoration:underline;text-underline-offset:.3em;text-decoration-thickness:1px;font:inherit;-webkit-appearance:none;appearance:none}
 .mg.has .mg-pt{display:none}
 .mg-res{opacity:0;transform:translateY(10px);transition:opacity .7s ease,transform .8s cubic-bezier(.22,1,.36,1)}
 .mg-res.on{opacity:1;transform:none}
@@ -266,6 +269,7 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
     <div class="mg" id="mg">
       <div class="mg-top">
         <p class="mg-lead" id="mgLead">Vous avez une paire de gants Marchais-Honoré et souhaitez vérifier son authenticité, son origine et sa fiche d’identité.</p>
+        <div class="mg-nav"><button type="button" id="mgBack">← Retour à Mes gants</button><a href="mes-gants/pointure.html">Ma pointure de main</a></div>
         <form class="mg-box" id="mgForm" novalidate>
           <label class="sr" for="mgRef">Numéro d’authentification</label>
           <input id="mgRef" name="ref" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" enterkeyhint="go" placeholder="Numéro d’authentification">
@@ -616,6 +620,13 @@ function renderTransfer(token){
 /* ---------- saisie ---------- */
 form.addEventListener('submit',function(e){e.preventDefault();lookup(inp.value);});
 pen.addEventListener('click',function(){inp.focus();inp.select();});
+/* retour au menu de « Mes gants » : champ du numéro et bouton « ma pointure de main » */
+document.getElementById('mgBack').addEventListener('click',function(){
+  tok++;stopTilt();stopTilt=function(){};
+  root.classList.remove('has','busy');out.classList.remove('on');out.innerHTML='';inp.value='';
+  try{history.replaceState(null,'',location.pathname)}catch(e){}
+  window.scrollTo(0,0);
+});
 inp.addEventListener('input',function(){inp.value=inp.value.toUpperCase();});
 
 var q=new URLSearchParams(location.search);

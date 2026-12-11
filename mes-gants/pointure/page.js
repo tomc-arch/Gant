@@ -1059,7 +1059,6 @@ function montrerBureau() {
   void bureau.offsetWidth;
   requestAnimationFrame(() => requestAnimationFrame(() => bureau.classList.add('go')));
   chargerVisuel();
-  const t0 = performance.now();
   setTimeout(() => ecrireTexte($('#ptBq .pt-bl b')), 1250);                 // la légende s'écrit quand le bloc du QR apparaît
   if (!relaisPromesse) {                           // revenu sur l'écran plus tard : le jeton d'avant a pu servir, on en refait un neuf
     let c = ''; try { c = sessionStorage.getItem(CLE_CODE) || ''; } catch (e) {}
@@ -1068,7 +1067,6 @@ function montrerBureau() {
   Promise.all([jetonRelais(), chargerQr()]).then(([j, ok]) => {
     if (!j || !ok) { bq.hidden = true; sans.hidden = false; return; }
     qr.innerHTML = dessinerQr(j); qr.classList.remove('att'); bq.hidden = false;
-    setTimeout(() => qr.classList.add('flash'), Math.max(1250 - (performance.now() - t0), 0));   // un éclat sur le code, pour dire qu'il se flashe
   }).catch(() => { bq.hidden = true; sans.hidden = false; });
   bq.hidden = false;       // la barre de chargement du cadre, le temps d'obtenir le jeton
 }

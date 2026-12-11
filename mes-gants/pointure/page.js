@@ -965,14 +965,19 @@ function ouvrir(code) {
   });
 }
 // accès « Mes gants » : valable le temps d'une visite (30 min), pour passer du registre à la mesure sans redemander le code
-const CLE_ACCES = 'mhg', CLE_RETOUR = 'mhr', DUREE_ACCES = 30 * 60 * 1000;
+const CLE_ACCES = 'mhg', CLE_CODE = 'mhc', CLE_RETOUR = 'mhr', DUREE_ACCES = 30 * 60 * 1000;
 function accesValide() {
-  try { const t = +sessionStorage.getItem(CLE_ACCES); return !!t && Date.now() - t < DUREE_ACCES && Date.now() >= t; } catch (e) { return false; }
+  try {
+    const t = +sessionStorage.getItem(CLE_ACCES), ok = !!t && Date.now() - t < DUREE_ACCES && Date.now() >= t;
+    if (!ok) { sessionStorage.removeItem(CLE_CODE); sessionStorage.removeItem(CLE_RELAIS); }   // la session est finie : le code et le jeton ne sont plus gardés
+    return ok;
+  } catch (e) { return false; }
 }
 const CLE_IDENT = 'mhp', CLE_RELAIS = 'mhj', TACTILE = navigator.maxTouchPoints > 0;
-function memoriserAcces(d) {
+function memoriserAcces(d, code) {
   try {
     sessionStorage.setItem(CLE_ACCES, String(Date.now()));
+    if (code && !TACTILE) sessionStorage.setItem(CLE_CODE, code);      // le temps de la session, pour renouveler le jeton du QR
     if (d) sessionStorage.setItem(CLE_IDENT, JSON.stringify({ prenom: String(d.prenom || ''), civ: String(d.civ || '') }));
   } catch (e) {}
 }
@@ -984,7 +989,8 @@ function salutation(id) {
 }
 
 /* Relais ordinateur → téléphone : un jeton à usage unique, créé par le registre au moment du code, porté par un code QR.
- * Le jeton n'est pas le code d'accès : il ne sert qu'une fois, pendant 30 minutes, et n'ouvre que « Mes gants ». */
+ * Le jeton n'est pas le code d'accès : il ne sert qu'une fois, pendant 30 minutes, et n'ouvre que « Mes gants ».
+ * Il est refait à chaque affichage du QR : tant que la session dure, le code affiché est toujours valable. */
 let relaisPromesse = null;
 function creerRelais(code) {
   relaisPromesse = demander('relais_creer', { code })
@@ -1055,6 +1061,10 @@ function montrerBureau() {
   chargerVisuel();
   const t0 = performance.now();
   setTimeout(() => ecrireTexte($('#ptBq .pt-bl b')), 1250);                 // la légende s'écrit quand le bloc du QR apparaît
+  if (!relaisPromesse) {                           // revenu sur l'écran plus tard : le jeton d'avant a pu servir, on en refait un neuf
+    let c = ''; try { c = sessionStorage.getItem(CLE_CODE) || ''; } catch (e) {}
+    if (c && accesValide()) { try { sessionStorage.removeItem(CLE_RELAIS); } catch (e) {} creerRelais(c); }
+  }
   Promise.all([jetonRelais(), chargerQr()]).then(([j, ok]) => {
     if (!j || !ok) { bq.hidden = true; sans.hidden = false; return; }
     qr.innerHTML = dessinerQr(j); qr.classList.remove('att'); bq.hidden = false;
@@ -1113,7 +1123,7 @@ acces.champ.addEventListener('input', () => {
   if (v.length === 4 && !acces.occupe) {
     acces.occupe = true; acces.champ.readOnly = true; acces.gate.classList.add('chk');
     ouvrir(v).then(d => {
-      memoriserAcces(d);
+      memoriserAcces(d, v);
       if (!TACTILE) creerRelais(v);                         // pendant que l'accès s'ouvre, le jeton du code QR se prépare
       acces.gate.classList.add('ok');                       // la barre se referme, nette…
       setTimeout(() => {
@@ -1139,7 +1149,7 @@ acces.champ.addEventListener('input', () => {
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
 $('#ptRelaisSuite').addEventListener('click', () => ecran('accueil'));
-$('#ptBretry').addEventListener('click', () => { try { sessionStorage.removeItem(CLE_ACCES); sessionStorage.removeItem(CLE_RELAIS); } catch (e) {} location.reload(); });
+$('#ptBretry').addEventListener('click', () => { try { sessionStorage.removeItem(CLE_ACCES); sessionStorage.removeItem(CLE_RELAIS); sessionStorage.removeItem(CLE_CODE); } catch (e) {} location.reload(); });
 const jetonUrl = (location.hash.match(/^#r=([A-Za-z0-9_-]{8,80})$/) || [])[1];
 if (jetonUrl) {                                  // arrivée par le code QR : le jeton quitte l'adresse tout de suite
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}

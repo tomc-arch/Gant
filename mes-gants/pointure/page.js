@@ -97,7 +97,7 @@ const GARDE = { lampe: 2400 };      // durée minimale d'affichage de certaines 
 const $ = (s) => document.querySelector(s);
 const ui = {
   racine: $('#pt'), video: $('#ptVideo'), calque: $('#ptCalque'), vue: $('#ptVue'), attente: $('#ptAttente'),
-  consigne: $('#ptConsigne'), aide: $('#ptAide'), panneau: $('#ptPanneau'), prog: $('#ptProg'), diag: $('#ptDiag'),
+  consigne: $('#ptConsigne'), aide: $('#ptAide'), panneau: $('#ptPanneau'), prog: $('#ptProg'), legende: $('#ptLegende'), diag: $('#ptDiag'),
   etapes: [...document.querySelectorAll('.pt-etapes li')], liste: $('#ptListe'),
   num: $('#ptNum'), sous: $('#ptSous'), forme: $('#ptForme'), resultat: $('#ptResultat'),
   raison: $('#ptRaison'), fichier: $('#ptFichier'),
@@ -131,7 +131,7 @@ let prepa = null;          // préparation du modèle, lancée pendant la lectur
 function ecran(nom) {
   ui.racine.dataset.ecran = nom;
   document.body.classList.toggle('pt-imm', nom === 'camera' || nom === 'rituel');
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', nom === 'camera' || nom === 'rituel' ? '#0d0c1a' : '#f8f7f4');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', nom === 'rituel' ? '#0d0c1a' : '#f8f7f4');
   window.scrollTo(0, 0);
 }
 
@@ -146,11 +146,30 @@ function lienGantier(pointure) {
 }
 function majGantier(pointure) { document.querySelectorAll('.pt-gantier').forEach(a => { a.href = lienGantier(pointure); }); }
 
+/* Deux voix. Le panneau sous l'image dit l'étape (ce qu'il y a à faire) et ne change qu'avec elle.
+ * Les corrections du moment (« Plus lentement », « Gardez le pouce écarté »…) s'écrivent sur l'image, sous la jauge :
+ * le panneau ne clignote plus à chaque hésitation de la détection. */
+const CORRECTIONS = new Set(['carte-perdue', 'lampe', 'pouce', 'lent', 'pouce-roulis', 'main-perdue', 'rapprocher', 'eloigner', 'lumiere']);
+let legende = { code: null, depuis: 0 };
+function ecrireLegende(texte) {
+  const l = ui.legende;
+  if (!texte) { l.classList.remove('on'); return; }
+  if (l.classList.contains('on') && l.textContent !== texte) {
+    l.classList.remove('on'); setTimeout(() => { l.textContent = texte; l.classList.add('on'); }, 220);
+  } else { l.textContent = texte; l.classList.add('on'); }
+}
 function consigne(code, force = false) {
   if (!code || !TEXTES[code]) return;
   const t = performance.now();
+  if (CORRECTIONS.has(code)) {
+    if (code === legende.code) return;
+    if (!force && legende.code && t - legende.depuis < (GARDE[legende.code] || 1100)) return;
+    legende = { code, depuis: t }; ecrireLegende(TEXTES[code][0]);
+    return;
+  }
+  if (legende.code && (force || t - legende.depuis >= (GARDE[legende.code] || 1100))) { legende = { code: null, depuis: t }; ecrireLegende(''); }
   if (code === affiche.code) return;
-  // une consigne reste lisible au moins 1,1 s (certaines plus), sauf changement d'étape
+  // une consigne reste lisible au moins 1,1 s, sauf changement d'étape
   if (!force && t - affiche.depuis < (GARDE[affiche.code] || 1100)) return;
   affiche = { code, depuis: t };
   const [a, b] = TEXTES[code];
@@ -308,7 +327,7 @@ async function commencer() {
 function lancer() {
   preparerImages();
   seance = new M.Seance();
-  journal = []; nImages = 0; debut = performance.now(); tPrec = 0; affiche = { code: null, depuis: 0 };
+  journal = []; nImages = 0; debut = performance.now(); tPrec = 0; affiche = { code: null, depuis: 0 }; legende = { code: null, depuis: 0 }; ecrireLegende('');
   chrono = { copie: 0, modele: 0, lecture: 0, carte: 0, mesure: 0, contour: 0, peinture: 0 };
   incidents = { gel: 0, erreurs: 0, message: '' }; dernierTraitement = 0; gelsDeSuite = 0; parImage = true; jeton++;
   ui.attente.hidden = true;
@@ -454,6 +473,7 @@ function rituel(lis, duree) {
 }
 
 // Essais hors ligne seulement : le simulateur de test (window.__ptEssai) peut lancer le rituel seul.
+if (window.__ptEssai) window.__ptEssai.consigne = consigne;
 if (window.__ptEssai) window.__ptEssai.rituel = async (faux) => { const p = preparerRituel(); ecran('rituel'); await rituel(p, CONFIG.rituel.total); if (faux) resultat(faux); };
 
 function texteDate() { return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); }

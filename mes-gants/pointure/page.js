@@ -121,6 +121,7 @@ const lisser = (k, v) => { chrono[k] = chrono[k] ? 0.85 * chrono[k] + 0.15 * v :
 // incidents de la boucle d'analyse : images figées (caméra arrêtée), erreurs de calcul
 let incidents = { gel: 0, erreurs: 0, message: '' }, dernierTraitement = 0, jeton = 0, parImage = true, gelsDeSuite = 0;
 let dernierResultat = null;
+const mesures = { gauche: null, droite: null };       // la taille de main Marchais-Honoré de chaque main mesurée
 let prepa = null;          // préparation du modèle, lancée pendant la lecture de l'accueil
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -134,9 +135,12 @@ function ecran(nom) {
   window.scrollTo(0, 0);
 }
 
+function detailMains() {
+  return mesures.gauche && mesures.droite ? `main gauche ${mesures.gauche.texte}, main droite ${mesures.droite.texte}` : `main ${main}`;
+}
 function lienGantier(pointure) {
   const corps = pointure
-    ? `Bonjour,\n\nLa page « Pointure de main » m’indique la pointure ${pointure} (main ${main}). J’aimerais en parler avec un gantier.\n\n`
+    ? `Bonjour,\n\nLa page « Ma pointure de main » m’indique la taille de main Marchais-Honoré ${pointure} (${detailMains()}). J’aimerais en parler avec un gantier.\n\n`
     : 'Bonjour,\n\nJ’aimerais connaître ma pointure de main avec l’aide d’un gantier.\n\n';
   return `mailto:${CONFIG.contact}?subject=${encodeURIComponent('Ma pointure de main')}&body=${encodeURIComponent(corps)}`;
 }
@@ -455,11 +459,24 @@ if (window.__ptEssai) window.__ptEssai.rituel = async (faux) => { const p = prep
 function texteDate() { return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); }
 
 function resultat(res) {
-  ui.num.textContent = res.pointure.texte;
-  ui.sous.textContent = `Main ${main} · relevée le ${texteDate()}`;
+  mesures[main] = { texte: res.pointure.texte, brute: res.pointure.brute };
+  const deux = !!(mesures.gauche && mesures.droite);
+  let texte = res.pointure.texte, sous = `Main ${main} · relevée le ${texteDate()}`;
+  if (deux) {                                          // les deux mains : on retient la plus grande des deux
+    const R = (seance && seance.R) || M.REGLAGES;
+    texte = M.pointure(Math.max(mesures.gauche.brute, mesures.droite.brute) * R.unite, R).texte;
+    sous = `Main gauche ${mesures.gauche.texte} · main droite ${mesures.droite.texte} · la plus grande est retenue · relevées le ${texteDate()}`;
+  }
+  ui.num.textContent = texte;
+  ui.sous.textContent = sous;
+  const autre = main === 'gauche' ? 'droite' : 'gauche';
+  $('#ptAutre').hidden = deux;
+  $('#ptAutreBtn').textContent = `Mesurer ma main ${autre}`;
+  $('#ptAutreTexte').textContent = `Pour un résultat plus précis, mesurez aussi votre main ${autre}. Nous retenons la plus grande des deux tailles.`;
+  try { sessionStorage.setItem('mht', JSON.stringify({ texte, gauche: mesures.gauche && mesures.gauche.texte, droite: mesures.droite && mesures.droite.texte, date: Date.now() })); } catch (e) {}
   ui.forme.hidden = !(CONFIG.afficherForme && res.forme);
   if (CONFIG.afficherForme && res.forme) ui.forme.textContent = `Main de forme ${res.forme.nom}.`;
-  majGantier(res.pointure.texte);
+  majGantier(texte);
   ui.resultat.classList.remove('on');
   ecran('resultat');
   void ui.resultat.offsetWidth; ui.resultat.classList.add('on');
@@ -893,13 +910,18 @@ document.querySelectorAll('input[name="main"]').forEach(r => r.addEventListener(
   const g = document.getElementById('ptFigMain');
   if (g) g.setAttribute('transform', main === 'droite' ? 'translate(300 0) scale(-1 1)' : '');
 }));
-main = (document.querySelector('input[name="main"]:checked') || {}).value || 'droite';
+main = (document.querySelector('input[name="main"]:checked') || {}).value || 'gauche';
 { const g = document.getElementById('ptFigMain'); if (g && main === 'droite') g.setAttribute('transform', 'translate(300 0) scale(-1 1)'); }
 { const p = document.querySelector('#ptFigMain path'); if (p) MAIN_D = p.getAttribute('d'); }
 
 $('#ptCommencer').addEventListener('click', commencer);
 $('#ptArret').addEventListener('click', () => interrompre('arret'));
 $('#ptRecommencer').addEventListener('click', recommencer);
+$('#ptAutreBtn').addEventListener('click', () => {          // l'autre main, directement : les consignes ont déjà été lues
+  const autre = main === 'gauche' ? 'droite' : 'gauche', r = document.querySelector(`input[name="main"][value="${autre}"]`);
+  if (r) { r.checked = true; r.dispatchEvent(new Event('change')); }
+  commencer();
+});
 $('#ptRessayer').addEventListener('click', recommencer);
 $('#ptPartager').addEventListener('click', partager);
 $('#ptPartagerEchec').addEventListener('click', partager);
@@ -915,7 +937,7 @@ if (ATELIER) document.title = 'Atelier — ' + document.title;
 /* ---------------------------------------------------------------------------------------------- */
 
 const API = String(window.MH_GANTS_API || '').replace(/\s+/g, '');
-const GENRES = ['femmes', 'hommes'];        // un code est valable sur l'une ou l'autre page : on essaie les deux
+const GENRES = ['femmes'];                  // le registre vérifie le même code pour les deux pages : une seule demande suffit
 const acces = { gate: $('#ptGate'), champ: $('#ptCode'), barre: $('#ptCodeBarre'), msg: $('#ptCodeMsg'), occupe: false };
 
 function demander(action, donnees) {
@@ -925,7 +947,7 @@ function demander(action, donnees) {
     body: JSON.stringify(Object.assign({ action }, donnees)), signal: ctl.signal })
     .then(r => { clearTimeout(tm); return r.json(); });
 }
-// les deux registres sont interrogés en même temps : le premier qui reconnaît le code ouvre l'accès
+// le code est vérifié par le registre (une seule demande : chaque mauvais code compte pour le verrou)
 function ouvrir(code) {
   return new Promise((resolve, reject) => {
     let restants = GENRES.length, erreur = 'net', fini = false;

@@ -75,6 +75,9 @@ header.hide{box-shadow:none}
   font-feature-settings:"tnum","zero"!important;letter-spacing:.06em!important;
 }
 :where(body:not(.arch)) :where(.tf .code){font-size:var(--sous)!important}
+/* grand chiffre de la taille de main (page « Ma pointure de main ») : élément d'affichage, pas du texte */
+:where(body:not(.arch)) :where(.pt-num){font-family:var(--serif)!important;font-size:clamp(104px,30vw,172px)!important;font-weight:400!important;letter-spacing:-.02em!important}
+:where(body:not(.arch)) .pt-num sup{font-size:.5em!important}
 /* appels de note : exposants relatifs au texte */
 :where(body:not(.arch)) :where(sup,sub){font-size:.78em!important}
 :where(body:not(.arch)) :where(sup *,sub *){font-size:1em!important}

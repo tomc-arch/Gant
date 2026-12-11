@@ -275,6 +275,7 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
     <div class="mg has cxp" id="mg">
       <div class="mg-top cx" id="cx">
         <p class="cx-msg">L’espace client ouvrira prochainement. Vous pouvez dès à présent suivre votre paire avec son numéro depuis <a href="mes-gants.html">« Mes gants »</a>.</p>
+        <p class="cx-msg" id="cxTaille" hidden></p>
         <div class="cx-tabs" role="tablist" aria-label="Espace client">
           <button type="button" role="tab" id="tabIn" aria-selected="true" aria-controls="fIn">Connexion</button>
           <button type="button" role="tab" id="tabUp" aria-selected="false" aria-controls="fUp">Créer mon compte</button>
@@ -354,6 +355,17 @@ $('#tabUp').addEventListener('click',function(){show('tabUp')});
 if(location.hash==='#creer')show('tabUp');
 document.addEventListener('input',function(e){var b=e.target.closest&&e.target.closest('.ff[data-v]');if(b)b.classList.toggle('ok',EMAIL.test(e.target.value.trim()));});
 $('#fUp .seg').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;[].forEach.call(b.parentNode.children,function(x){x.setAttribute('aria-checked',x===b?'true':'false')});});
+/* arrivée depuis « Ma pointure de main » : l'onglet de création de compte s'ouvre et rappelle la taille relevée */
+try{
+  if(/[?&]compte=1/.test(location.search)){
+    $('#tabUp').click();
+    var m=JSON.parse(sessionStorage.getItem('mht')||'null');
+    if(m&&m.texte){
+      var t=$('#cxTaille'),det=m.gauche&&m.droite?' (main gauche '+m.gauche+', main droite '+m.droite+')':'';
+      t.textContent='Votre taille de main Marchais-Honoré : '+m.texte+det+'.';t.hidden=false;
+    }
+  }
+}catch(e){}
 /* maquette : rien n'est envoyé ni enregistré */
 [].forEach.call(document.querySelectorAll('.cx form'),function(f){f.addEventListener('submit',function(e){e.preventDefault();});});
 })();

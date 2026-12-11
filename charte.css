@@ -123,3 +123,14 @@ html.mu .nav a.u-on::after,html.mu .hl.u-on::after{transform:scaleX(1);transform
   html .nav:has(.open)>li:not(.open)>a,html .nav>li.open:has(.sub a[aria-current])>a{text-decoration:none!important}
 }
 @media (prefers-reduced-motion:reduce){.nav a::after,.hl::after{transition:none}}
+
+/* ===== Mentions légales : dans le menu (sous « Marchais-Honoré » sur ordinateur, sous « Mes gants » sur mobile) ; plus de barre de pied de page ===== */
+:root{--fh:0px}
+.foot{display:none!important}
+.nav>li.nav-ml{display:none}
+@media (max-width:760px){
+  .nav .sub .ml-d{display:none}
+  .nav>li.nav-ml{display:block;padding-bottom:calc(.6rem + env(safe-area-inset-bottom))}
+  .nav>li.nav-ml>a{opacity:.55}
+  .nav>li.nav-mg{padding-bottom:0!important}
+}

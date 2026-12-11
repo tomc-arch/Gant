@@ -143,5 +143,12 @@ html.mu .nav a.u-on::after,html.mu .hl.u-on::after{transform:scaleX(1);transform
 .nav .sub>li.ml-d>a{opacity:.5;transition:opacity .25s ease}
 .nav .sub>li.ml-d>a:hover,.nav .sub>li.ml-d>a:focus-visible,.nav .sub>li.ml-d>a[aria-current]{opacity:1}
 @media (max-width:760px){.nav .sub>li.ml-d{display:none}}
+/* un déroulant ne reste jamais ouvert à cause d'un focus laissé par un clic (lien ouvert dans un nouvel onglet, retour arrière) : seul le survol, l'inertie ou la navigation au clavier (classe kbd, posée par charte.js) l'ouvrent */
+@media (min-width:761px){
+  html.mu:not(.kbd) .nav>li.has-sub:focus-within:not(:hover):not(.sb-keep)>.sub{display:none!important}
+}
+/* arrivée sur le site : tant que l'animation d'ouverture joue, l'en-tête est caché et ne réagit à rien (ni menus ni voile) */
+html:not(.seen) body.intro header{pointer-events:none!important}
+html:not(.seen) body.intro .veil{opacity:0!important;visibility:hidden}
 /* voile blanc cassé (#f8f7f4, comme le fond du site) de la moitié gauche quand un menu est déplié : plus opaque pour que les textes dessous ne se mêlent pas à ceux du menu */
 .veil{background:rgba(248,247,244,.75)!important}

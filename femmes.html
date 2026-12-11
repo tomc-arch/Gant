@@ -180,6 +180,9 @@ main[data-v] .gate{display:none}
 .pg .pc i{font-style:normal;opacity:0;transition:opacity .35s ease}
 .pg a:hover .pc i,.pg a:focus-visible .pc i{opacity:1}
 .pg a:focus-visible{outline:1px solid var(--nuit);outline-offset:4px}
+.pg .av .pi img{filter:grayscale(1)}
+.pg .av .pi img.ld{opacity:.22}
+.pg .av .pc{color:#bcbcc0}
 @media (hover:none){.pg .pc i{opacity:1}}
 
 /* ---- page produit ---- */
@@ -277,6 +280,7 @@ body.ppon .crumb{position:absolute;z-index:5;left:0;right:0;top:var(--hh);paddin
 <script src="gants-config.js"></script>
 <link rel="preload" href="/fonts/Inter-Light.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/charte.css">
+<script src="/charte.js" defer></script>
 </head>
 <body class="inner">
 <div class="veil" aria-hidden="true"></div>
@@ -505,7 +509,7 @@ function buildGrid(){
   var v=$('pv');
   v.innerHTML='<p class="pvg">'+greeting()+'</p><ul class="pg">'+C.produits.map(function(p){
     var has=!!C.pages[p.id];
-    return '<li>'+(has?'<a href="#" data-id="'+esc(p.id)+'">':'<span class="pn0">')+'<span class="pi"><img alt="" data-n="'+esc(p.img)+'"></span><span class="pc"><b style="font-weight:300">'+esc(p.nom)+'</b><i>'+esc(p.prix)+'</i></span>'+(has?'</a>':'</span>')+'</li>';
+    return '<li'+(p.av?' class="av"':'')+'>'+(has?'<a href="#" data-id="'+esc(p.id)+'">':'<span class="pn0">')+'<span class="pi"><img alt="" data-n="'+esc(p.img)+'"></span><span class="pc"><b style="font-weight:300">'+esc(p.nom)+'</b><i>'+esc(p.prix)+'</i></span>'+(has?'</a>':'</span>')+'</li>';
   }).join('')+'</ul>';
   [].forEach.call(v.querySelectorAll('img[data-n]'),function(im){loadImg(im.getAttribute('data-n'),im)});
   [].forEach.call(v.querySelectorAll('a[data-id]'),function(a){a.addEventListener('click',function(e){e.preventDefault();show('pp:'+a.getAttribute('data-id'),true)})});

@@ -29,7 +29,7 @@
 @media (max-width:760px){:root{--titre:16px;--sous:13.5px;--txt:12px;--nav:12px}}
 
 /* ---------- En-tête : ombre très légère (réglage Illustrator : multiplication 15 %, X 0, Y 0,797, flou 0,3985) ---------- */
-header{box-shadow:0 .797px .3985px rgba(0,0,0,.15)}
+header{box-shadow:0 .797px .3985px rgba(0,0,0,.075)}
 header.hide{box-shadow:none}
 /* logo de l'en-tête : même image, même taille sur toutes les pages */
 .brand img{display:block;width:100%;height:auto}
@@ -93,3 +93,32 @@ header.hide{box-shadow:none}
 @media (pointer:coarse){
   :where(body:not(.arch)) :where(input,select,textarea){font-size:16px!important}
 }
+
+/* ===== Menus : soulignement tracé, un seul titre souligné à la fois =====
+   - survol (ou clavier) : le trait se trace de gauche à droite en .22 s, et se retire vers la droite ;
+   - dans un menu déroulant, survoler un sous-menu souligne le sous-menu seul : le menu principal perd son trait ;
+   - au repos : seule la rubrique courante est soulignée (sur mobile : la page exacte, sous-menu compris). */
+.nav a,.hl{position:relative;text-decoration:none!important}
+.nav a::after,.hl::after{content:"";position:absolute;left:0;right:0;bottom:calc(-.08em - 1px);height:1px;background:currentColor;transform:scaleX(0);transform-origin:100% 50%;transition:transform .22s cubic-bezier(.4,0,.2,1);pointer-events:none}
+.hl::after{bottom:auto;top:calc(50% + .684em)}
+@media (min-width:761px){
+/* 1. le titre visé (souris ou clavier) */
+.nav a:hover::after,.nav a:focus-visible::after,.hl:hover::after,.hl:focus-visible::after{transform:scaleX(1);transform-origin:0 50%}
+/* 2. le menu principal dont on parcourt le déroulant, tant qu'aucun sous-menu n'est visé */
+.nav>li:hover:not(:has(.sub a:hover,.sub a:focus-visible))>a::after,
+.nav>li:has(>a:focus-visible):not(:has(.sub a:focus-visible))>a::after{transform:scaleX(1);transform-origin:0 50%}
+/* 3. au repos (rien de visé dans l'en-tête) : la rubrique courante */
+header:not(:has(.nav>li:hover,.nav a:focus-visible,.hl:hover,.hl:focus-visible)) .nav>li>a[aria-current]::after,
+header:not(:has(.nav>li:hover,.nav a:focus-visible,.hl:hover,.hl:focus-visible)) .hl[aria-current]::after{transform:scaleX(1);transform-origin:0 50%}
+}
+@media (max-width:760px){
+  /* menu mobile : sous-menus repliés ; un toucher sur le menu principal les déplie (charte.js, classe sb-open) */
+  .nav .has-sub>.sub{display:none!important}
+  .nav>li.sb-open>.sub{display:block!important}
+  /* au repos : la rubrique courante ; menu déplié : le menu touché, ou la page exacte s'il la contient */
+  .nav>li>a[aria-current]::after,.nav>li.sb-open>a::after{transform:scaleX(1);transform-origin:0 50%}
+  .nav:has(.sb-open)>li:not(.sb-open)>a::after{transform:scaleX(0)!important}
+  .nav>li.sb-open:has(.sub a[aria-current])>a::after{transform:scaleX(0)!important}
+  .nav>li.sb-open .sub a[aria-current]::after{transform:scaleX(1);transform-origin:0 50%}
+}
+@media (prefers-reduced-motion:reduce){.nav a::after,.hl::after{transition:none}}

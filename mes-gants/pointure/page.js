@@ -84,7 +84,7 @@ const TEXTES = {
   termine: ['C’est relevé.', ''],
 };
 const RAISONS = {
-  camera: 'L’appareil photo n’est pas accessible. Autorisez-le pour cette page dans les réglages du navigateur, puis recommencez.',
+  camera: 'L’appareil photo n’est pas disponible. Fermez les autres applications qui l’utilisent, puis recommencez.',
   preparation: 'La page n’a pas pu se préparer. Vérifiez votre connexion, puis recommencez.',
   ordinateur: 'La taille de main Marchais-Honoré se relève avec l’appareil photo d’un téléphone. Ouvrez cette page sur votre téléphone.',
   geste: 'Le geste n’a pas été vu en entier. Faites rouler la main lentement sur le petit doigt, jusqu’à poser le dos de la main sur la table, sans quitter l’image.',
@@ -315,9 +315,10 @@ addEventListener('resize', () => { if (trait) dimensionnerCalque(); });
 async function commencer() {
   if (!ATELIER && !(navigator.maxTouchPoints > 0)) return echec('ordinateur');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return echec('camera');
-  ecran('camera'); ui.attente.hidden = false; consigne('carte', true); etapes('carte');
+  ecran('camera'); ui.attente.textContent = 'Autorisez l’appareil photo.'; ui.attente.hidden = false; consigne('carte', true); etapes('carte');
   source = 'camera';
-  try { await demarrerCamera(); } catch (e) { arreterCamera(); return echec('camera'); }
+  try { await demarrerCamera(); } catch (e) { arreterCamera(); return echec(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'camera-refus' : 'camera'); }
+  ui.attente.textContent = 'Un instant…';
   try { await preparerModele(); } catch (e) { arreterCamera(); return echec('preparation'); }
   try { verrou = await navigator.wakeLock?.request('screen'); } catch (e) { /* rien */ }
   lancer();
@@ -473,7 +474,7 @@ function rituel(lis, duree) {
 }
 
 // Essais hors ligne seulement : le simulateur de test (window.__ptEssai) peut lancer le rituel seul.
-if (window.__ptEssai) window.__ptEssai.consigne = consigne;
+if (window.__ptEssai) { window.__ptEssai.consigne = consigne; window.__ptEssai.zone = (lm, c, t) => { scene = { lm }; zoneMain(c.getContext('2d'), c, 1, t); }; }
 if (window.__ptEssai) window.__ptEssai.rituel = async (faux) => { const p = preparerRituel(); ecran('rituel'); await rituel(p, CONFIG.rituel.total); if (faux) resultat(faux); };
 
 function texteDate() { return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); }
@@ -503,8 +504,17 @@ function resultat(res) {
   if (ATELIER) atelier(res, '#ptAtelier', '#ptMesures');
 }
 
+/** Que faire quand l'accès à l'appareil photo est refusé : le chemin exact, selon le téléphone et le navigateur. */
+function aideCamera() {
+  const ua = navigator.userAgent || '';
+  if (/FBAN|FBAV|Instagram|Line\/|MicroMessenger|GSA\/|Snapchat|LinkedInApp|Twitter/i.test(ua))
+    return 'Cette page est ouverte dans une application qui bloque l’appareil photo. Ouvrez-la dans Safari ou Chrome (menu « Ouvrir dans le navigateur »), puis recommencez.';
+  if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+    return 'L’accès à l’appareil photo a été refusé. Touchez « aA » à gauche de la barre d’adresse, puis « Réglages du site web », « Appareil photo », « Autoriser ». Revenez ici et recommencez.';
+  return 'L’accès à l’appareil photo a été refusé. Touchez l’icône à gauche de la barre d’adresse, puis « Autorisations », « Appareil photo », « Autoriser ». Revenez ici et recommencez.';
+}
 function echec(raison, res) {
-  ui.raison.textContent = RAISONS[raison] || RAISONS.mesure;
+  ui.raison.textContent = raison === 'camera-refus' ? aideCamera() : (RAISONS[raison] || RAISONS.mesure);
   majGantier(null);
   ecran('echec');
   if (ATELIER) atelier(res || { ok: false, raison, atelier: seance ? { bilan: seance.bilan() } : {} }, '#ptAtelierEchec', '#ptMesuresEchec');
@@ -527,12 +537,7 @@ let dCalque = 1;           // pixels du calque par pixel CSS
 
 /** Après chaque image analysée : on garde le contour de la main. Le dessin, lui, suit l'écran. */
 function composer(etat, lm, img) {
-  let P = null;
-  const tC = performance.now();
-  if (lm) P = calculerContour(lm, img, etat);
-  else if (memoire) memoire.fill(0);
-  lisser('contour', performance.now() - tC);
-  scene = { etat, P, silhouette: !lm && etat.etape === 'main' };
+  scene = { etat, lm, silhouette: !lm && etat.etape === 'main' };
 }
 
 function lancerPeinture() { if (!peinture) peinture = requestAnimationFrame(peindre); }
@@ -554,7 +559,7 @@ function peindreScene(maintenant) {
   carteMaison(k, d, maintenant);
   ctx.clearRect(0, 0, c.width, c.height);
   if (scene && scene.silhouette) silhouette(ctx, k, d, 0.85);
-  if (scene && scene.P) tracerContour(ctx, scene.P, k, d);
+  zoneMain(ctx, c, k, maintenant);
 }
 
 /** Sous la carte de la Maison : le cadre en piqûre. Au-dessus : la silhouette et le contour de la main. */
@@ -738,33 +743,36 @@ function silhouette(ctx, k, d, alpha) {
   ctx.restore();
 }
 
-/** Le contour de la main, calculé sur l'image analysée (en px de traitement). */
-function calculerContour(lm, img, etat) {
-  const w = petit.width, h = petit.height, f = w / trait.width;
-  ctxP.drawImage(trait, 0, 0, w, h);
-  const pim = { w, h, data: ctxP.getImageData(0, 0, w, h).data };
-  const lmp = lm.map(p => [p[0] * f, p[1] * f]);
-  const mod = (etat.mesure && etat.mesure.mod) || M.modelePx(pim, lmp);
-  if (!mod) return null;
-  const pts = M.contourMain(pim, lmp, mod, memoire);
-  if (!pts || pts.length < 20) return null;
-  return pts.map(p => [p[0] / f, p[1] / f]);
+/* La main repérée : une simple zone blanche, très légère, qui glisse doucement d'une détection à la suivante.
+ * Rien de précis à suivre : elle dit seulement « la main est vue ». Les 21 points se rapprochent chacun de leur nouvelle
+ * position (≈ 0,16 s), l'enveloppe est recalculée à chaque rafraîchissement de l'écran, et le tout s'allume et s'éteint en fondu. */
+let zone = { pts: null, a: 0, t: 0, cv: null };
+function enveloppe(P) {
+  const S = P.map(p => [p[0], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const bas = [], haut = [];
+  for (const p of S) { while (bas.length > 1 && cr(bas[bas.length - 2], bas[bas.length - 1], p) <= 0) bas.pop(); bas.push(p); }
+  for (let i = S.length - 1; i >= 0; i--) { const p = S[i]; while (haut.length > 1 && cr(haut[haut.length - 2], haut[haut.length - 1], p) <= 0) haut.pop(); haut.push(p); }
+  return bas.slice(0, -1).concat(haut.slice(0, -1));
 }
-
-/** Contour blanc de la main, vu en direct, doublé d'une piqûre. */
-function tracerContour(ctx, P0, k, d) {
-  const P = P0.map(p => [p[0] * k, p[1] * k]);
-  ctx.save();
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 2 * d;
-  ctx.shadowColor = 'rgba(255,255,255,.6)'; ctx.shadowBlur = 9 * d;
-  trace(ctx, P); ctx.stroke();
-  ctx.shadowBlur = 0;
-  // piqûre, à 4,5 px à l'intérieur
-  const Q = decaler(P, 4.5 * d);
-  ctx.strokeStyle = 'rgba(255,255,255,.62)'; ctx.lineWidth = 1 * d; ctx.setLineDash([3.5 * d, 3.5 * d]);
-  trace(ctx, Q); ctx.stroke();
-  ctx.restore();
+function zoneMain(ctx, c, k, maintenant) {
+  const lm = scene && scene.lm, dt = Math.min(0.1, Math.max(0, (maintenant - (zone.t || maintenant)) / 1000)); zone.t = maintenant;
+  if (lm) {
+    if (!zone.pts || zone.pts.length !== lm.length) zone.pts = lm.map(p => [p[0], p[1]]);
+    else { const al = 1 - Math.exp(-dt / 0.16); zone.pts.forEach((p, i) => { p[0] += (lm[i][0] - p[0]) * al; p[1] += (lm[i][1] - p[1]) * al; }); }
+  }
+  zone.a += ((lm ? 1 : 0) - zone.a) * (1 - Math.exp(-dt / (lm ? 0.22 : 0.4)));
+  if (!zone.pts || zone.a < 0.01) return;
+  const H = enveloppe(zone.pts); if (H.length < 3) return;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; H.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+  const marge = 0.07 * Math.hypot(x1 - x0, y1 - y0), q = k / 6;               // dessinée en petit, agrandie : les bords restent doux
+  if (!zone.cv) zone.cv = document.createElement('canvas');
+  const w = Math.ceil(c.width / 6), h = Math.ceil(c.height / 6);
+  if (zone.cv.width !== w || zone.cv.height !== h) { zone.cv.width = w; zone.cv.height = h; }
+  const z = zone.cv.getContext('2d'); z.clearRect(0, 0, w, h);
+  z.fillStyle = z.strokeStyle = '#fff'; z.lineJoin = 'round'; z.lineWidth = 2 * marge * q;
+  z.beginPath(); H.forEach((p, i) => i ? z.lineTo(p[0] * q, p[1] * q) : z.moveTo(p[0] * q, p[1] * q)); z.closePath(); z.fill(); z.stroke();
+  ctx.save(); ctx.globalAlpha = 0.2 * zone.a; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(zone.cv, 0, 0, c.width, c.height); ctx.restore();
 }
 
 function trace(ctx, P) {
@@ -935,6 +943,30 @@ main = (document.querySelector('input[name="main"]:checked') || {}).value || 'ga
 { const p = document.querySelector('#ptFigMain path'); if (p) MAIN_D = p.getAttribute('d'); }
 
 $('#ptCommencer').addEventListener('click', commencer);
+// la main proposée d'office ; un seul lien pour changer
+function majMainTexte() {
+  const g = main === 'gauche';
+  $('#ptMainTxt').textContent = g
+    ? 'Nous commençons par votre main gauche, la moins sollicitée pour la plupart d’entre nous. Vous pourrez mesurer l’autre ensuite, pour un résultat plus précis.'
+    : 'Nous commençons par votre main droite. Vous pourrez mesurer l’autre ensuite, pour un résultat plus précis.';
+  $('#ptMainChange').textContent = g ? 'Commencer par la droite' : 'Commencer par la gauche';
+}
+$('#ptMainChange').addEventListener('click', () => {
+  const r = document.querySelector(`input[name="main"][value="${main === 'gauche' ? 'droite' : 'gauche'}"]`);
+  if (r) { r.checked = true; r.dispatchEvent(new Event('change')); }
+});
+document.querySelectorAll('input[name="main"]').forEach(r => r.addEventListener('change', majMainTexte));
+majMainTexte();
+// accès à l'appareil photo déjà refusé : on le dit avant de commencer, avec le chemin pour le rouvrir
+function verifierCamera() {
+  try {
+    navigator.permissions.query({ name: 'camera' }).then(p => {
+      const maj = () => { const el = $('#ptCamRefus'); el.hidden = p.state !== 'denied'; if (!el.hidden) el.textContent = aideCamera(); };
+      maj(); p.onchange = maj;
+    }).catch(() => {});
+  } catch (e) { /* non pris en charge : on le saura au premier essai */ }
+}
+verifierCamera();
 $('#ptArret').addEventListener('click', () => interrompre('arret'));
 $('#ptRecommencer').addEventListener('click', recommencer);
 $('#ptAutreBtn').addEventListener('click', () => {          // l'autre main, directement : les consignes ont déjà été lues
@@ -1039,6 +1071,23 @@ function dessinerQr(jeton) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
   return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="#212c59"/></svg>`;
 }
+/* Le tutoriel de l'accueil : images/pointure_tuto.mp4 (vidéo en boucle) ou .png/.jpg/.webp. Tant qu'il n'existe pas, rien ne s'affiche. */
+function chargerTuto() {
+  const el = $('#ptTuto'); if (!el || el.dataset.essai) return; el.dataset.essai = '1';
+  const montrer = () => { el.hidden = false; $('.pt-accueil').classList.add('tuto'); };
+  const ext = ['png', 'jpg', 'webp'], n = el.dataset.slot; let i = 0;
+  const images = () => {
+    if (i >= ext.length) return;
+    const im = new Image(), u = '../images/' + n + '.' + ext[i++];
+    im.onload = () => { el.style.backgroundImage = `url("${u}")`; montrer(); };
+    im.onerror = images; im.src = u;
+  };
+  fetch('../images/' + n + '.mp4', { method: 'HEAD' }).then(r => {
+    if (!r.ok) return images();
+    const v = document.createElement('video'); v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', '');
+    v.src = '../images/' + n + '.mp4'; el.appendChild(v); montrer(); v.play().catch(() => {});
+  }).catch(images);
+}
 function chargerVisuel() {                // le visuel de la page : images/pointure_bureau.(png|jpg|webp) ; sinon le gabarit gris reste
   const el = $('#ptBimg'); if (!el || el.dataset.essai) return; el.dataset.essai = '1';
   const ext = ['png', 'jpg', 'webp'], n = el.dataset.slot; let i = 0;
@@ -1103,14 +1152,15 @@ function leverRideau(debut) {
 }
 function arriverParRelais(jeton) {
   const debut = performance.now();
+  preparerModele().catch(() => {});                                 // le modèle de la main se charge pendant que le rideau couvre l'échange
   setTimeout(() => leverRideau(debut - 4700), 8000);                // garde-fou : le rideau se lève quoi qu'il arrive
   demander('relais_ouvrir', { jeton }).then(d => {
     if (!(d && d.ok)) throw new Error('relais');
     memoriserAcces(d);
     const p = prenomPropre(d.prenom);
-    $('#ptRelaisTitre').textContent = 'Suite à votre connexion sur ordinateur' + (p ? ', ' + p + ',' : ',') + ' la mesure se poursuit ici.';
-    ecran('relais');                                                // sous le rideau : rien d'autre ne s'affiche
-    setTimeout(() => { preparerModele().catch(() => {}); }, 600);   // le modèle de la main se prépare pendant la lecture
+    const sal = $('#ptSalut'); sal.textContent = 'Suite à votre connexion sur ordinateur' + (p ? ', ' + p + ',' : ',') + ' la mesure se poursuit ici.'; sal.hidden = false;
+    ecran('accueil');                                               // sous le rideau : l'accueil se met en place
+    chargerTuto();
     leverRideau(debut);
   }).catch(() => {
     messageAcces('Ce lien n’est plus valable. Saisissez votre code.');
@@ -1132,8 +1182,8 @@ function refusAcces(err) {
 function entrer() {
   if (!TACTILE && !ATELIER && !window.__ptEssai) return montrerBureau();     // ordinateur : on poursuit sur le téléphone
   ecran('accueil');
-  // le modèle de la main se prépare pendant que l'on lit l'accueil (une vingtaine de Mo, une seule fois)
-  setTimeout(() => { preparerModele().catch(() => {}); }, 600);
+  chargerTuto();
+  preparerModele().catch(() => {});             // le modèle de la main (une vingtaine de Mo) se charge dès maintenant, la personne vient de se lancer
 }
 acces.champ.addEventListener('input', () => {
   const v = acces.champ.value.replace(/\D/g, '').slice(0, 4);
@@ -1167,7 +1217,6 @@ acces.champ.addEventListener('input', () => {
 // rien n'est conservé : revenir sur la page par « précédent » referme l'accès
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
-$('#ptRelaisSuite').addEventListener('click', () => ecran('accueil'));
 $('#ptBretry').addEventListener('click', () => { try { sessionStorage.removeItem(CLE_ACCES); sessionStorage.removeItem(CLE_RELAIS); sessionStorage.removeItem(CLE_CODE); } catch (e) {} location.reload(); });
 const jetonUrl = (location.hash.match(/^#r=([A-Za-z0-9_-]{8,80})$/) || [])[1];
 if (jetonUrl) {                                  // arrivée par le code QR : le jeton quitte l'adresse tout de suite
@@ -1176,4 +1225,5 @@ if (jetonUrl) {                                  // arrivée par le code QR : le
 } else if (window.__ptEssai || accesValide()) entrer();   // essais hors ligne, ou code déjà saisi pendant la visite
 else {
   try { if (API) fetch(API, { mode: 'no-cors' }).catch(() => {}); } catch (e) {}   // réveille le serveur pendant que l'on tape le code
+  if (TACTILE) setTimeout(() => { preparerModele().catch(() => {}); }, 500);      // sur téléphone, on charge le modèle pendant que l'on tape le code
   ecran('acces'); setTimeout(() => { try { acces.champ.focus({ preventScroll: true }); } catch (e) {} }, 300); }

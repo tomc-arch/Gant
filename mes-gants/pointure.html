@@ -114,7 +114,6 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 .pt{--mgn:#212c59;--mgl:#cfceda;--iv:#f8f7f4;--gris:#6d7185;font-family:var(--sans);font-weight:300;color:var(--nuit);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 .pt-ec{display:none}
 .pt[data-ecran="accueil"] .pt-accueil,.pt[data-ecran="resultat"] .pt-resultat,.pt[data-ecran="echec"] .pt-echec{display:block}
-.pt[data-ecran="relais"] .pt-relais{display:block}
 .pt[data-ecran="bureau"] .pt-bureau{display:grid}
 .pt[data-ecran="camera"] .pt-camera,.pt[data-ecran="rituel"] .pt-rituel{display:flex}
 .pt[data-ecran="acces"] .pt-acces{display:flex}
@@ -207,6 +206,13 @@ html.rel:not(.lift) header{opacity:0}
 .pt-mains input:checked+label.btn{background:var(--mgn);border-color:var(--mgn);color:#fff}
 .pt-mains input:focus-visible+label.btn{outline:1px solid var(--mgn);outline-offset:3px}
 .pt-mains p{margin-top:.65rem;font-size:13px;color:var(--gris)}
+.pt-salut{font:400 clamp(16px,4.4vw,18px)/1.4 var(--serif);color:var(--mgn);margin:1.2rem 0 1.1rem}
+.pt-sug{margin:0;font-size:14px;line-height:1.5;color:var(--gris)}
+.pt-sug .pt-lien{margin:0;font-size:14px}
+.pt-camrefus{margin:1.1rem 0 0;padding:.85rem 1rem;border:1px solid #d3d4da;font-size:13.5px;line-height:1.5;color:var(--nuit)}
+.pt-tuto{width:min(100%,420px);aspect-ratio:4/3;margin:clamp(22px,4vh,38px) auto clamp(20px,3.4vh,32px);background:#dcd9d2 center/cover no-repeat;overflow:hidden}
+.pt-tuto video{display:block;width:100%;height:100%;object-fit:cover}
+.pt-accueil.tuto .pt-fig{display:none}
 .pt-go{margin-top:clamp(26px,4.4vh,40px)}
 .pt-note{margin-top:1.4rem;font-size:12.5px;line-height:1.45;color:var(--gris);display:flex;gap:.55rem;align-items:flex-start}
 .pt-note svg{flex:0 0 auto;width:14px;height:14px;margin-top:.1em}
@@ -355,8 +361,10 @@ body.pt-imm main{padding-top:0;min-height:0}
       <section class="pt-ec pt-accueil" aria-labelledby="ptTitre">
         <div class="pt-col">
           <p class="pt-sur"><a class="pt-fil" href="../mes-gants.html">Mes gants</a><span aria-hidden="true"> · </span>Ma pointure de main</p>
+          <p class="pt-salut" id="ptSalut" hidden></p>
           <h1 class="pt-h" id="ptTitre">Votre taille de main Marchais-Honoré, relevée comme à l’atelier.</h1>
           <p class="pt-lead">Le gantier commence toujours par la main. Posez la vôtre à plat sur une table, près d’une carte, puis faites-la rouler sur le côté : la maison en déduit votre taille de main Marchais-Honoré.</p>
+          <div class="pt-tuto" id="ptTuto" data-slot="pointure_tuto" hidden></div>
           <figure class="pt-fig" aria-hidden="true">
             <svg viewBox="14 92 290 282" fill="none" stroke-linecap="round" stroke-linejoin="round">
               <g id="ptFigMain">
@@ -374,19 +382,18 @@ body.pt-imm main{padding-top:0;min-height:0}
             <li><span>II</span><div><b>Une table unie</b>, plutôt sombre, sous une bonne lumière.</div></li>
             <li><span>III</span><div><b>Une minute</b>, le téléphone tenu de l’autre main, à une trentaine de centimètres au-dessus de la table.</div></li>
           </ol>
-          <fieldset class="pt-mains">
-            <legend>Quelle main mesurer en premier ?</legend>
-            <div class="bts">
-              <input type="radio" name="main" id="ptGauche" value="gauche" checked><label class="btn" for="ptGauche">Main gauche</label>
-              <input type="radio" name="main" id="ptDroite" value="droite"><label class="btn" for="ptDroite">Main droite</label>
-            </div>
-            <p>Nous commençons par la main qui n’est pas votre main forte : la gauche, pour la plupart d’entre nous. Vous pourrez mesurer l’autre ensuite, pour un résultat plus précis.</p>
+          <fieldset class="pt-mains" hidden>
+            <legend>Main mesurée en premier</legend>
+            <input type="radio" name="main" id="ptGauche" value="gauche" checked><label for="ptGauche">Main gauche</label>
+            <input type="radio" name="main" id="ptDroite" value="droite"><label for="ptDroite">Main droite</label>
           </fieldset>
+          <p class="pt-sug"><span id="ptMainTxt">Nous commençons par votre main gauche, la moins sollicitée pour la plupart d’entre nous. Vous pourrez mesurer l’autre ensuite, pour un résultat plus précis.</span> <button type="button" class="pt-lien" id="ptMainChange">Commencer par la droite</button></p>
+          <p class="pt-camrefus" id="ptCamRefus" hidden></p>
           <div class="bts pt-go">
             <button type="button" class="btn pl" id="ptCommencer">Commencer</button>
             <a class="btn pt-gantier" href="#">Parler à un gantier</a>
           </div>
-          <p class="pt-note"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5.2 7V5.1a2.8 2.8 0 0 1 5.6 0V7"/></svg><span>Aucune image ne quitte votre téléphone : la mesure se fait sur l’appareil, et seule la pointure s’affiche.</span></p>
+          <p class="pt-note"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5.2 7V5.1a2.8 2.8 0 0 1 5.6 0V7"/></svg><span>Votre navigateur va demander l’accès à l’appareil photo : touchez « Autoriser ». Aucune image ne quitte votre téléphone : la mesure se fait sur l’appareil, et seule la taille s’affiche.</span></p>
         </div>
       </section>
 
@@ -415,14 +422,6 @@ body.pt-imm main{padding-top:0;min-height:0}
       </section>
 
       <!-- 1 ter. téléphone, après la connexion sur ordinateur -->
-      <section class="pt-ec pt-relais" aria-labelledby="ptRelaisTitre">
-        <div class="pt-col">
-          <h1 class="pt-h" id="ptRelaisTitre">Suite à votre connexion sur ordinateur, la mesure se poursuit ici.</h1>
-          <p class="pt-lead">Votre accès est conservé. Il vous faut une carte au format carte bancaire, et votre main posée à plat sur une table.</p>
-          <div class="bts pt-go"><button type="button" class="btn pl" id="ptRelaisSuite">Continuer</button></div>
-        </div>
-      </section>
-
       <!-- 2. caméra -->
       <section class="pt-ec pt-camera" aria-label="Relevé de la pointure">
         <div class="pt-barre">
@@ -562,7 +561,7 @@ body.pt-imm main{padding-top:0;min-height:0}
   if(bt)bt.addEventListener('click',function(){var o=hdr.classList.toggle('open');bt.setAttribute('aria-expanded',o?'true':'false')});
 })();
 </script>
-<script type="module" src="pointure/page.js?v=20261211l"></script>
+<script type="module" src="pointure/page.js?v=20261211m"></script>
 <script>(function(){var m=window.matchMedia('(max-width:760px)'),L=[].slice.call(document.querySelectorAll('.nav>li.has-sub'));L.forEach(function(li){var a=li.querySelector('a');if(li.querySelector('.sub [aria-current]'))li.classList.add('open');a.setAttribute('aria-expanded',li.classList.contains('open')?'true':'false');a.addEventListener('click',function(e){if(!m.matches)return;e.preventDefault();var o=!li.classList.contains('open');L.forEach(function(x){x.classList.remove('open');x.querySelector('a').setAttribute('aria-expanded','false')});if(o){li.classList.add('open');a.setAttribute('aria-expanded','true')}})})})();</script>
 </body>
 </html>

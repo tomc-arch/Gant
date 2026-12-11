@@ -643,5 +643,13 @@ else{setTimeout(function(){try{inp.focus({preventScroll:true});}catch(e){}},400)
 })();
 </script>
 <script>(function(){var m=window.matchMedia('(max-width:760px)'),L=[].slice.call(document.querySelectorAll('.nav>li.has-sub'));L.forEach(function(li){var a=li.querySelector('a');if(li.querySelector('.sub [aria-current]'))li.classList.add('open');a.setAttribute('aria-expanded',li.classList.contains('open')?'true':'false');a.addEventListener('click',function(e){if(!m.matches)return;e.preventDefault();var o=!li.classList.contains('open');L.forEach(function(x){x.classList.remove('open');x.querySelector('a').setAttribute('aria-expanded','false')});if(o){li.classList.add('open');a.setAttribute('aria-expanded','true')}})})})();</script>
+<script>
+/* sur téléphone, une fois l'accès ouvert, le modèle de la main se télécharge en arrière-plan : la mesure démarrera sans attente */
+try{if(navigator.maxTouchPoints>0&&sessionStorage.getItem('mhg'))addEventListener('load',function(){setTimeout(function(){
+  var m='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.34';
+  ['mes-gants/pointure/hand_landmarker.task',m+'/vision_bundle.mjs',m+'/wasm/vision_wasm_internal.js',m+'/wasm/vision_wasm_internal.wasm'].forEach(function(u){
+    try{fetch(u,{cache:'force-cache',priority:'low'}).then(function(r){return r.arrayBuffer()}).catch(function(){})}catch(e){}});
+},2000)})}catch(e){}
+</script>
 </body>
 </html>

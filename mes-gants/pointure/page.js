@@ -1082,9 +1082,14 @@ acces.champ.addEventListener('input', () => {
       setTimeout(() => {
         acces.gate.classList.add('out');                    // …puis l'accès s'ouvre
         setTimeout(() => {
-          const r = retourRegistre();
-          if (r !== null) location.href = '../mes-gants.html' + r;   // on venait du registre : on y retourne
-          else entrer();
+          const suite = () => {
+            const r = retourRegistre();
+            if (r !== null) location.href = '../mes-gants.html' + r;   // on venait du registre : on y retourne
+            else entrer();
+          };
+          // sur ordinateur, on laisse au jeton du code QR le temps d'arriver avant de quitter la page (2,5 s au plus)
+          if (!TACTILE && relaisPromesse) Promise.race([relaisPromesse, new Promise(r => setTimeout(r, 2500))]).then(suite, suite);
+          else suite();
         }, 380);
       }, 280);
     }).catch(e => {
@@ -1098,12 +1103,11 @@ window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); }
 
 $('#ptRelaisSuite').addEventListener('click', () => ecran('accueil'));
 $('#ptBretry').addEventListener('click', () => { try { sessionStorage.removeItem(CLE_ACCES); sessionStorage.removeItem(CLE_RELAIS); } catch (e) {} location.reload(); });
-const relaisTente = () => { try { return sessionStorage.getItem(CLE_RELAIS) !== null; } catch (e) { return true; } };
 const jetonUrl = (location.hash.match(/^#r=([A-Za-z0-9_-]{8,80})$/) || [])[1];
 if (jetonUrl) {                                  // arrivée par le code QR : le jeton quitte l'adresse tout de suite
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   arriverParRelais(jetonUrl);
-} else if (window.__ptEssai || (accesValide() && (TACTILE || ATELIER || relaisTente()))) entrer();   // essais hors ligne, ou code déjà saisi pendant la visite
+} else if (window.__ptEssai || accesValide()) entrer();   // essais hors ligne, ou code déjà saisi pendant la visite
 else {
   try { if (API) fetch(API, { mode: 'no-cors' }).catch(() => {}); } catch (e) {}   // réveille le serveur pendant que l'on tape le code
   ecran('acces'); setTimeout(() => { try { acces.champ.focus({ preventScroll: true }); } catch (e) {} }, 300); }

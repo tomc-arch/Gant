@@ -215,6 +215,11 @@ async function demarrerCamera() {
   // la lampe : disponible si l'appareil le dit (Chrome sur Android, Safari récent sur iPhone)
   const p = flux.getVideoTracks()[0]; let caps = {};
   try { caps = (p.getCapabilities && p.getCapabilities()) || {}; } catch (e) { /* rien */ }
+  // le grand angle d'origine (x1), jamais plus près : si l'appareil expose le zoom, on le remet à 1 (ou à son minimum)
+  try {
+    const z = caps.zoom;
+    if (z && typeof z.min === 'number' && typeof z.max === 'number') await p.applyConstraints({ advanced: [{ zoom: Math.min(Math.max(1, z.min), z.max) }] });
+  } catch (e) { /* le zoom n'est pas réglable ici : l'image reste celle de l'appareil */ }
   piste = { capacites: caps, reglages: p.getSettings ? p.getSettings() : {} };
   lampe = { possible: caps.torch === true || (Array.isArray(caps.torch) && caps.torch.includes(true)), allumee: false, demande: false, depuis: 0, erreur: null };
   releves = { l: [], b: [] };
@@ -968,6 +973,7 @@ function verifierCamera() {
   } catch (e) { /* non pris en charge : on le saura au premier essai */ }
 }
 verifierCamera();
+$('#ptArret').addEventListener('click', () => interrompre('arret'));
 $('#ptRecommencer').addEventListener('click', recommencer);
 $('#ptAutreBtn').addEventListener('click', () => {          // l'autre main, directement : les consignes ont déjà été lues
   const autre = main === 'gauche' ? 'droite' : 'gauche', r = document.querySelector(`input[name="main"][value="${autre}"]`);

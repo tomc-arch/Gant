@@ -56,7 +56,7 @@ header.hide{box-shadow:none}
 }
 
 /* ---------- 3. TITRES : Charter 400 ---------- */
-:where(body:not(.arch)) :where(h1,.pt-h,.mk-h,.sftx .lead,.gate h1,.pt-gate h1){
+:where(body:not(.arch)) :where(h1,.pt-h,.pt-consigne,.mk-h,.sftx .lead,.gate h1,.pt-gate h1){
   font-family:var(--serif)!important;
   font-size:var(--titre)!important;
   font-weight:400!important;
@@ -65,7 +65,7 @@ header.hide{box-shadow:none}
 }
 
 /* les éléments à l'intérieur d'un titre ou d'un sous-titre en héritent (sinon la règle « texte » les reprendrait) */
-:where(body:not(.arch)) :where(h1,h2,h3,h4,h5,h6,legend,.mf-t,.frise b,.hub li>a,.st h3,.pt-mains legend,.rw dd,.nl .t,.pf .t,.pt-h,.mk-h,.sftx .lead,.gate h1,.pt-gate h1) :where(*:not(sup):not(sup *):not(svg):not(svg *)){
+:where(body:not(.arch)) :where(h1,h2,h3,h4,h5,h6,legend,.mf-t,.frise b,.hub li>a,.st h3,.pt-mains legend,.rw dd,.nl .t,.pf .t,.pt-h,.pt-consigne,.mk-h,.sftx .lead,.gate h1,.pt-gate h1) :where(*:not(sup):not(sup *):not(svg):not(svg *)){
   font-family:inherit!important;font-size:inherit!important;font-weight:inherit!important;letter-spacing:inherit!important;
 }
 

@@ -1026,7 +1026,11 @@ function montrerBureau() {
   $('#ptBureauSalut').textContent = salutation(identite());
   const bq = $('#ptBq'), qr = $('#ptQr'), sans = $('#ptBsans');
   bq.hidden = true; sans.hidden = true; qr.innerHTML = ''; qr.classList.add('att');
+  const bureau = $('.pt-bureau');                  // les blocs apparaissent l'un après l'autre : le jeton du QR a le temps d'arriver
+  bureau.classList.remove('go');
   ecran('bureau');
+  void bureau.offsetWidth;
+  requestAnimationFrame(() => requestAnimationFrame(() => bureau.classList.add('go')));
   chargerVisuel();
   Promise.all([jetonRelais(), chargerQr()]).then(([j, ok]) => {
     if (!j || !ok) { bq.hidden = true; sans.hidden = false; return; }

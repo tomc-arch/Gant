@@ -452,6 +452,20 @@ function loadImg(name,img){
   }).catch(function(){});
 }
 
+/* ---------- session partagée : un seul code par visite (30 min), valable sur Femmes, Hommes et Mes gants ---------- */
+var SK='mhs',DUREE=30*60*1000;
+function sess(){try{var s=JSON.parse(sessionStorage.getItem(SK)||'null');if(s&&s.code&&s.cle&&s.t&&Date.now()>=s.t&&Date.now()-s.t<DUREE)return s}catch(e){}return null}
+function remember(){
+  try{
+    var t=Date.now();
+    sessionStorage.setItem(SK,JSON.stringify({t:t,code:S.code,prenom:S.prenom,civ:S.civ,cle:S.cle}));
+    sessionStorage.setItem('mhg',String(t));
+    sessionStorage.setItem('mhp',JSON.stringify({prenom:S.prenom,civ:S.civ}));
+    if(!(navigator.maxTouchPoints>0))sessionStorage.setItem('mhc',S.code);
+  }catch(e){}
+}
+function forget(){try{['mhs','mhg','mhp','mhc','mhj'].forEach(function(k){sessionStorage.removeItem(k)})}catch(e){}}
+
 /* ---------- saisie du code ---------- */
 function msg(t){apm.textContent=t||'';apm.classList.toggle('on',!!t)}
 function bar(n){apb.style.transform='scaleX('+(n/4)+')'}
@@ -487,12 +501,13 @@ function verify(code){
   if(busy)return;busy=true;apin.readOnly=true;gate.classList.add('chk');
   post('prive_ouvrir',{code:code,genre:G}).then(function(d){
     if(!(d&&d.ok&&d.cle))throw new Error(d&&d.error||'net');
-    S={code:code,prenom:String(d.prenom||''),civ:String(d.civ||''),key:null};
+    S={code:code,prenom:String(d.prenom||''),civ:String(d.civ||''),key:null,cle:String(d.cle)};
     return crypto.subtle.importKey('raw',b64(d.cle),'AES-GCM',false,['decrypt']);
   }).then(function(k){
     S.key=k;return loadBin('contenu-'+G);
   }).then(function(pl){
     C=JSON.parse(new TextDecoder().decode(pl));
+    remember();
     buildGrid();
     gate.classList.add('ok');
     setTimeout(function(){
@@ -637,6 +652,18 @@ pff.addEventListener('submit',function(e){
     pfe.textContent=er&&er.message==='locked'?'Trop d’essais. Réessayez dans quelques minutes.':'Envoi impossible. Réessayez.';pfe.classList.add('on');
   }).then(function(){sending=false;pfg.disabled=false});
 });
+/* ---------- ouverture automatique si le code a déjà été saisi pendant la visite ---------- */
+(function(){
+  var ss=sess();if(!ss)return;
+  gate.style.display='none';
+  S={code:ss.code,prenom:String(ss.prenom||''),civ:String(ss.civ||''),key:null,cle:ss.cle};
+  crypto.subtle.importKey('raw',b64(ss.cle),'AES-GCM',false,['decrypt']).then(function(k){
+    S.key=k;return loadBin('contenu-'+G);
+  }).then(function(pl){
+    C=JSON.parse(new TextDecoder().decode(pl));
+    buildGrid();main.setAttribute('data-v','pv');show('pv',false);
+  }).catch(function(){S=null;C=null;forget();gate.style.display=''});
+})();
 })();
 </script>
 <script>(function(){var m=window.matchMedia('(max-width:760px)'),L=[].slice.call(document.querySelectorAll('.nav>li.has-sub'));L.forEach(function(li){var a=li.querySelector('a');if(li.querySelector('.sub [aria-current]'))li.classList.add('open');a.setAttribute('aria-expanded',li.classList.contains('open')?'true':'false');a.addEventListener('click',function(e){if(!m.matches)return;e.preventDefault();var o=!li.classList.contains('open');L.forEach(function(x){x.classList.remove('open');x.querySelector('a').setAttribute('aria-expanded','false')});if(o){li.classList.add('open');a.setAttribute('aria-expanded','true')}})})})();</script>

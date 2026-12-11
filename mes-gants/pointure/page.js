@@ -979,6 +979,7 @@ function memoriserAcces(d, code) {
     sessionStorage.setItem(CLE_ACCES, String(Date.now()));
     if (code && !TACTILE) sessionStorage.setItem(CLE_CODE, code);      // le temps de la session, pour renouveler le jeton du QR
     if (d) sessionStorage.setItem(CLE_IDENT, JSON.stringify({ prenom: String(d.prenom || ''), civ: String(d.civ || '') }));
+    if (d && d.cle && code) sessionStorage.setItem('mhs', JSON.stringify({ t: Date.now(), code, prenom: String(d.prenom || ''), civ: String(d.civ || ''), cle: String(d.cle) }));   // session partagée avec Femmes et Hommes
   } catch (e) {}
 }
 function identite() { try { return JSON.parse(sessionStorage.getItem(CLE_IDENT) || 'null') || {}; } catch (e) { return {}; } }

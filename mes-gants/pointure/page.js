@@ -57,7 +57,7 @@ export const CONFIG = {
     mesures: 10,                   // relevés avant de décider (un tous les 3 images : une seconde environ)
     attente: 1500,                 // après l'allumage, temps laissé à l'exposition pour se régler (ms)
   },
-  main: { ecart: 24, decalage: 8, longueur: 185 }, // silhouette guide, calée sur la carte : écart sous la carte, décalage vers le pouce, longueur (mm)
+  main: { ecart: 24, decalage: 28, longueur: 185 }, // silhouette guide, calée sur la carte : écart sous la carte, décalage vers le pouce, longueur (mm)
   dureeMax: 90000,                 // au-delà, on propose de parler à un gantier
 };
 if (ATELIER && params.get('cadre')) {
@@ -76,10 +76,10 @@ const TEXTES = {
   'carte-placee': ['Carte placée', 'Elle sert d’étalon : ne la déplacez plus.'],
   'carte-perdue': ['Gardez la carte dans l’image.', 'Elle sert d’étalon pendant tout le geste.'],
   lampe: ['La lampe du téléphone s’allume.', 'La pièce est un peu sombre : elle éclaire la table.'],
-  main: ['Placez votre main sous la carte', 'Suivez les pointillés, pouce écarté, sans couvrir la carte.'],
+  main: ['Placez votre main près de la carte', 'Sur les pointillés, sans couvrir la carte.'],
   pouce: ['Écartez bien le pouce.', 'Les autres doigts restent serrés.'],
   pause: ['Ne bougez plus', 'Nous relevons votre main.'],
-  rouler: ['Retournez lentement votre main', 'Basculez-la sur le petit doigt, jusqu’à poser le dos.'],
+  rouler: ['Retournez lentement votre main', 'Côté petit doigt, jusqu’à poser le dos.'],
   lent: ['Plus lentement.', 'Le geste se fait en quatre à cinq secondes.'],
   'pouce-roulis': ['Gardez le pouce écarté.', 'Il ne doit pas passer devant la paume.'],
   'main-perdue': ['Gardez la main dans l’image.', 'Elle reste en appui sur la table.'],

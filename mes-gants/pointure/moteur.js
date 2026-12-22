@@ -25,6 +25,10 @@ export const CARTE = { L: 85.60, l: 53.98 };
 
 export const REGLAGES = {
   focaleRel: 0.751,           // focale / plus grand côté de l'image (objectif principal, 26 mm équivalent)
+                              // (ultra grand-angle, 13 mm équivalent : 0.375 ; la page le règle selon l'objectif ouvert)
+  hauteurMin: 170, hauteurMax: 520, // hauteur de l'objectif au-dessus de la table (mm) : en dehors, on demande d'éloigner ou de rapprocher
+  carteMin: 0.15,             // plus petit grand côté de carte cherché, en fraction du petit côté de l'image
+                              // (ultra grand-angle : la carte paraît deux fois plus petite à hauteur égale)
   hauteurMCP: 13,             // hauteur des centres des articulations au-dessus de la table, main à plat (mm)
   hauteurBout: 6,             // hauteur du bout des doigts (mm)
   hauteurPoignet: 18,         // hauteur du centre du poignet (mm)
@@ -992,7 +996,7 @@ export class Seance {
         const r = L * Math.min(2.6, 1.2 + 0.2 * (k >> 1));
         if (k % 2 === 1 && c) z = [c[0] - r, c[1] - r, c[0] + r, c[1] + r];
       }
-      r = chercherCarte(img, z, { longMin: 0.15 * lim, longMax: 0.7 * lim,
+      r = chercherCarte(img, z, { longMin: this.R.carteMin * lim, longMax: 0.7 * lim,
         pres: pred ? centreQ(pred) : this.dernierCentre, taille: this.carteVue ? this.derniereTaille : null });
       methode = 'global';
       if (r.ok) { const r2 = affinerCarte(img, r.coins, 3, 0.25, false); if (r2.ok) r = r2; }
@@ -1046,7 +1050,7 @@ export class Seance {
       if (this.carteStable >= 4 && !hors) this.etape = 'main'; else return this.etat(hors ? 'carte' : 'carte-tenir', null, t);
     }
     const D = carte.cam.D;
-    if (D < 170) conseil = 'eloigner'; else if (D > 520) conseil = 'rapprocher';
+    if (D < this.R.hauteurMin) conseil = 'eloigner'; else if (D > this.R.hauteurMax) conseil = 'rapprocher';
     else if (this.horsCadre >= 8) conseil = 'carte-perdue';
     if (!lm) return this.etat(conseil || (this.etape === 'main' ? 'main' : 'main-perdue'), null, t);
     const tm = now(); mesure = mesurerImage(img, lm, carte.rep, carte.cam, this.R); this.chrono.mesure = now() - tm;

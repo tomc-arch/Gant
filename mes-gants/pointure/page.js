@@ -10,7 +10,7 @@
  * Mode atelier (?atelier=1) : diagnostics à l'écran, enregistrement de la vidéo brute et du journal de
  * chaque image, partage des deux fichiers, relecture d'une vidéo enregistrée, mesures détaillées.
  */
-import * as M from './moteur.js?v=20261211b';
+import * as M from './moteur.js?v=20261222a';
 
 const params = new URLSearchParams(location.search);
 const ATELIER = params.get('atelier') === '1';
@@ -128,6 +128,7 @@ let incidents = { gel: 0, erreurs: 0, message: '' }, dernierTraitement = 0, jeto
 let dernierResultat = null;
 const mesures = { gauche: null, droite: null };       // la taille de main Marchais-Honoré de chaque main mesurée
 let prepa = null;          // préparation du modèle, lancée pendant la lecture de l'accueil
+let delegue = '';          // GPU ou CPU : où tourne le modèle de la main
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Écrans                                                                                           */
@@ -295,26 +296,66 @@ function preparerModele() {
     const fichiers = await v.FilesetResolver.forVisionTasks(`${CONFIG.mediapipe}/wasm`);
     const options = (d) => ({ baseOptions: { modelAssetPath: CONFIG.modele, delegate: d }, runningMode: 'VIDEO', numHands: 1,
       minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
-    try { modele = await v.HandLandmarker.createFromOptions(fichiers, options('GPU')); }
-    catch (e) { modele = await v.HandLandmarker.createFromOptions(fichiers, options('CPU')); }
+    // où tourne le modèle : sur iPhone et iPad, le processeur (le calcul graphique de Safari attend la relecture
+    // de chaque image, ce qui ralentit toute l'analyse) ; ailleurs, le calcul graphique.
+    // ?delegue=CPU ou ?delegue=GPU l'impose, pour comparer la cadence.
+    const apple = /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const force = params.get('delegue');
+    const d0 = force === 'CPU' || force === 'GPU' ? force : apple ? 'CPU' : 'GPU';
+    try { modele = await v.HandLandmarker.createFromOptions(fichiers, options(d0)); delegue = d0; }
+    catch (e) { modele = await v.HandLandmarker.createFromOptions(fichiers, options('CPU')); delegue = 'CPU'; }
     return modele;
   })().catch(e => { prepa = null; throw e; });
   return prepa;
 }
 
+/**
+ * L'objectif : l'ultra grand-angle (x0,5) quand le téléphone en a un, pour que la carte et la main tiennent
+ * dans l'image sans lever le téléphone très haut. Sur iPhone, Safari le présente comme une caméra à part
+ * (son nom n'est lisible qu'une fois l'accès accordé) ; sur Android, il passe souvent par le zoom (minimum 0,5).
+ * ?objectif=principal garde l'objectif principal (x1), pour comparer.
+ */
+const OBJECTIF_PRINCIPAL = params.get('objectif') === 'principal';
+const VIDEO = { width: { ideal: 1920 }, height: { ideal: 1440 }, aspectRatio: { ideal: 4 / 3 }, frameRate: { ideal: 30 } };
+const ULTRA = /ultra/i;          // « Back Ultra Wide Camera », « Caméra ultra grand-angle arrière »
+let objectif = { nom: 'principal', zoom: 1 };
+
+async function ouvrirUltraGrandAngle() {
+  if (OBJECTIF_PRINCIPAL || !navigator.mediaDevices.enumerateDevices) return false;
+  let cams = [];
+  try { cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { return false; }
+  const uw = cams.find(d => ULTRA.test(d.label || '') && !/front|avant|face/i.test(d.label || ''));
+  if (!uw) return false;
+  const courant = flux && flux.getVideoTracks()[0];
+  if (courant && courant.getSettings && courant.getSettings().deviceId === uw.deviceId) return true;
+  let f2 = null;
+  try { f2 = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ deviceId: { exact: uw.deviceId } }, VIDEO) }); }
+  catch (e) { return false; }
+  if (flux) flux.getTracks().forEach(t => t.stop());
+  flux = f2;
+  return true;
+}
+
 async function demarrerCamera() {
-  flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
-    facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 }, aspectRatio: { ideal: 4 / 3 }, frameRate: { ideal: 30 } } });
+  objectif = { nom: 'principal', zoom: 1 };
+  flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ facingMode: { ideal: 'environment' } }, VIDEO) });
+  if (await ouvrirUltraGrandAngle()) objectif = { nom: 'ultra', zoom: 0.5 };
   ui.video.srcObject = flux;
   await ui.video.play();
   if (!ui.video.videoWidth) await new Promise(r => ui.video.addEventListener('loadedmetadata', r, { once: true }));
   // la lampe : disponible si l'appareil le dit (Chrome sur Android, Safari récent sur iPhone)
   const p = flux.getVideoTracks()[0]; let caps = {};
   try { caps = (p.getCapabilities && p.getCapabilities()) || {}; } catch (e) { /* rien */ }
-  // le grand angle d'origine (x1), jamais plus près : si l'appareil expose le zoom, on le remet à 1 (ou à son minimum)
+  // le zoom, quand l'appareil l'expose : jamais plus près que x1 ; sans caméra ultra grand-angle à part,
+  // le plus large possible jusqu'à x0,5 (Android), sinon x1
   try {
     const z = caps.zoom;
-    if (z && typeof z.min === 'number' && typeof z.max === 'number') await p.applyConstraints({ advanced: [{ zoom: Math.min(Math.max(1, z.min), z.max) }] });
+    if (z && typeof z.min === 'number' && typeof z.max === 'number') {
+      const voulu = objectif.nom === 'ultra' || OBJECTIF_PRINCIPAL ? 1 : Math.max(0.5, z.min);
+      const zoom = Math.min(Math.max(voulu, z.min), z.max);
+      await p.applyConstraints({ advanced: [{ zoom }] });
+      if (objectif.nom !== 'ultra' && zoom < 0.95) objectif = { nom: 'zoom', zoom };
+    }
   } catch (e) { /* le zoom n'est pas réglable ici : l'image reste celle de l'appareil */ }
   piste = { capacites: caps, reglages: p.getSettings ? p.getSettings() : {} };
   lampe = { possible: caps.torch === true || (Array.isArray(caps.torch) && caps.torch.includes(true)), allumee: false, demande: false, depuis: 0, erreur: null };
@@ -443,7 +484,11 @@ async function commencer() {
 
 function lancer() {
   preparerImages();
-  seance = new M.Seance();
+  // la focale suit l'objectif : x0,5 divise la focale par deux, et la carte paraît deux fois plus petite
+  // (la focale exacte est ensuite tirée de la carte quand le téléphone est un peu incliné)
+  const k = source === 'camera' ? objectif.zoom : 1;
+  seance = new M.Seance({ focaleRel: M.REGLAGES.focaleRel * k, carteMin: M.REGLAGES.carteMin * Math.max(0.5, k),
+    hauteurMax: k < 0.95 ? 380 : M.REGLAGES.hauteurMax });
   journal = []; nImages = 0; debut = performance.now(); tPrec = 0; affiche = { code: null, depuis: 0 }; legende = { code: null, depuis: 0 }; ecrireLegende('');
   chrono = { copie: 0, modele: 0, lecture: 0, carte: 0, mesure: 0, contour: 0, peinture: 0 };
   incidents = { gel: 0, erreurs: 0, message: '' }; dernierTraitement = 0; gelsDeSuite = 0; parImage = true; jeton++;
@@ -868,6 +913,7 @@ function diagnostic(etat) {
     m ? `φ ${etat.phi != null ? deg(etat.phi) : '—'} · séparation ${m.separation.toFixed(1)} · pouce ${m.pouceAngle.toFixed(0)}°` : 'main —',
     j ? `bords ${j.okL ? 'G' : '·'}${j.okR ? 'D' : '·'} · brut ${(j.sR - j.sL).toFixed(1)} mm ${j.motif && j.motif.length ? '· ' + j.motif.join(',') : ''}` : '',
     `images ${seance.images.length} · carte ${seance.methode || '—'}${seance.horsCadre ? ' · hors cadre' : ''}`,
+    `objectif ${objectif.nom}${objectif.zoom !== 1 ? ' x' + objectif.zoom : ''} · vidéo ${dimVideo[0]}×${dimVideo[1]} · analyse ${trait ? trait.width + '×' + trait.height : '—'} · ${delegue}`,
     `lumière ${lumiere.toFixed(0)} · grain ${bruit.toFixed(1)} · lampe ${lampe.allumee ? 'allumée' : lampe.possible ? 'éteinte' : 'absente'}${lampe.erreur ? ' (' + lampe.erreur + ')' : ''}`,
     `temps (ms) · copie ${chrono.copie.toFixed(0)} · main ${chrono.modele.toFixed(0)} · lecture ${chrono.lecture.toFixed(0)} · carte ${chrono.carte.toFixed(0)} · mesure ${chrono.mesure.toFixed(0)} · contour ${chrono.contour.toFixed(0)} · écran ${chrono.peinture.toFixed(1)}`,
     incidents.gel || incidents.erreurs ? `gels ${incidents.gel} · erreurs ${incidents.erreurs}${incidents.message ? ' · ' + incidents.message : ''}${parImage ? '' : ' · rythme écran'}` : '',

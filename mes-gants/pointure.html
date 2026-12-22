@@ -236,7 +236,21 @@ body.pt-imm main{padding-top:0;min-height:0}
 .pt-vue video{object-fit:cover}
 .pt-vue{opacity:0;transition:opacity .7s ease}
 .pt-camera.vif .pt-vue{opacity:1}
-.pt-attente{position:absolute;inset:0;display:grid;place-items:center;font:400 15px/1.3 var(--serif);color:rgba(248,247,244,.7);transition:opacity .6s ease}
+.pt-attente{position:absolute;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;text-align:center;background:var(--iv);color:var(--nuit);transition:opacity .6s ease}
+/* la même ligne que sous le code d'accès */
+.pt-attente i{display:block;width:clamp(86px,5.8vw,120px);height:1px;margin-top:.9rem;background:#212c59;animation:ptload 1.1s ease-in-out infinite}
+.pt-dit{transition:opacity .5s ease}.pt-camera:not(.vif) .pt-dit{opacity:0}
+.pt-camera:not(.vif) .pt-x{color:var(--nuit);filter:none}
+/* l'accès à la caméra refusé : bleu marine à 80 %, l'accueil flouté derrière */
+.pt-refus{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;overflow-y:auto;padding:calc(1.6rem + env(safe-area-inset-top)) var(--pad) calc(1.6rem + env(safe-area-inset-bottom));background:rgba(33,44,89,.8);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;animation:ptfond .5s ease both}
+.pt-refus[hidden]{display:none}
+.pt-refus>div{width:min(100%,526px);margin:auto}
+.pt-refus h2{color:#fff}
+.pt-refus p{margin-top:1.1rem;line-height:1.5;color:#fff}
+.pt-refus p a{color:inherit;text-underline-offset:.3em;text-decoration-thickness:1px}
+.pt-refus .btn{color:#fff;border-color:rgba(255,255,255,.55)}
+.pt-refus .btn.pl{background:#fff;border-color:#fff;color:#212c59}
+.pt-refus .pt-x{position:absolute;top:calc(.15rem + env(safe-area-inset-top));color:#fff;filter:none}
 .pt-attente[hidden]{display:grid;opacity:0;pointer-events:none}
 .pt-panneau{flex:0 0 auto;display:flex;align-items:center;gap:1rem;min-height:5.6rem;padding:.9rem var(--pad) calc(.9rem + env(safe-area-inset-bottom));width:100%;background:var(--iv)}
 .pt-dit{flex:1 1 auto;min-width:0}
@@ -446,7 +460,7 @@ body.pt-imm main{padding-top:0;min-height:0}
             <video id="ptVideo" playsinline muted autoplay></video>
             <canvas id="ptCalque"></canvas>
           </div>
-          <p class="pt-attente" id="ptAttente">Un instant…</p>
+          <div class="pt-attente" id="ptAttente" role="status"><p>Chargement de la caméra</p><i aria-hidden="true"></i></div>
           <button type="button" class="pt-x" id="ptArret" aria-label="Arrêter"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
           <span class="pt-rec">REC</span>
           <pre class="pt-diag" id="ptDiag" hidden></pre>
@@ -462,6 +476,20 @@ body.pt-imm main{padding-top:0;min-height:0}
             <p class="pt-aide" id="ptAide"></p>
           </div>
           <div class="pt-ticks" id="ptTicks" aria-hidden="true"><span class="pt-tick"><svg viewBox="0 0 28 28"><circle class="c" cx="14" cy="14" r="13"/><circle class="f" cx="14" cy="14" r="13.6"/><path class="v" d="M8.6 14.4l3.7 3.7 7.2-7.6"/></svg></span><span class="pt-tick"><svg viewBox="0 0 28 28"><circle class="c" cx="14" cy="14" r="13"/><circle class="f" cx="14" cy="14" r="13.6"/><path class="v" d="M8.6 14.4l3.7 3.7 7.2-7.6"/></svg></span><span class="pt-tick"><svg viewBox="0 0 28 28"><circle class="c" cx="14" cy="14" r="13"/><circle class="f" cx="14" cy="14" r="13.6"/><path class="v" d="M8.6 14.4l3.7 3.7 7.2-7.6"/></svg></span></div>
+        </div>
+      </section>
+
+      <!-- l'accès à la caméra refusé -->
+      <section class="pt-refus" id="ptRefus" role="dialog" aria-modal="true" aria-labelledby="ptRefusTitre" hidden>
+        <button type="button" class="pt-x" id="ptRefusFermer" aria-label="Fermer"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
+        <div>
+          <h2 class="pt-h" id="ptRefusTitre">Afin de mesurer votre main, nous avons besoin d’accéder à votre caméra.</h2>
+          <p>L’intégralité des images reste sur votre téléphone, le temps de l’expérience. Pour en savoir plus sur l’utilisation de vos données, consultez notre <a id="ptRefusPolitique" href="../legal/politique-de-confidentialite.pdf" target="_blank" rel="noopener nofollow">politique de confidentialité</a>.</p>
+          <p id="ptRefusAide"></p>
+          <div class="bts">
+            <button type="button" class="btn pl" id="ptRefusEssai">Autoriser la caméra</button>
+            <a class="btn pt-gantier" href="#">Parler à un gantier</a>
+          </div>
         </div>
       </section>
 
@@ -580,7 +608,7 @@ body.pt-imm main{padding-top:0;min-height:0}
   if(bt)bt.addEventListener('click',function(){var o=hdr.classList.toggle('open');bt.setAttribute('aria-expanded',o?'true':'false')});
 })();
 </script>
-<script type="module" src="pointure/page.js?v=20261222q"></script>
+<script type="module" src="pointure/page.js?v=20261222r"></script>
 <script>(function(){var m=window.matchMedia('(max-width:760px)'),L=[].slice.call(document.querySelectorAll('.nav>li.has-sub'));L.forEach(function(li){var a=li.querySelector('a');if(li.querySelector('.sub [aria-current]'))li.classList.add('open');a.setAttribute('aria-expanded',li.classList.contains('open')?'true':'false');a.addEventListener('click',function(e){if(!m.matches)return;e.preventDefault();var o=!li.classList.contains('open');L.forEach(function(x){x.classList.remove('open');x.querySelector('a').setAttribute('aria-expanded','false')});if(o){li.classList.add('open');a.setAttribute('aria-expanded','true')}})})})();</script>
 </body>
 </html>

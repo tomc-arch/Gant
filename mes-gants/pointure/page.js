@@ -493,11 +493,15 @@ async function commencer() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return echec('camera');
   ouvrirSon();
   ui.camera.classList.remove('vif'); preparerParcours();
-  ecran('camera'); ui.attente.textContent = 'Autorisez l’appareil photo.'; ui.attente.hidden = false;
+  ecran('camera'); ui.attente.hidden = false;
   source = 'camera';
   try { await demarrerCamera(); } catch (e) { arreterCamera(); return echec(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'camera-refus' : 'camera'); }
+  const quitte = () => ui.racine.dataset.ecran !== 'camera' && (arreterCamera(), true);      // la croix, touchée pendant le chargement
+  if (quitte()) return;
   await montrerImage();
-  try { await preparerModele(); } catch (e) { arreterCamera(); return echec('preparation'); }
+  if (!modele) ecrireLegende('Un instant…');          // l'image est là, le modèle de la main finit de se charger
+  try { await preparerModele(); } catch (e) { arreterCamera(); return quitte() ? undefined : echec('preparation'); }
+  if (quitte()) return;
   try { verrou = await navigator.wakeLock?.request('screen'); } catch (e) { /* rien */ }
   lancer();
   if (ATELIER && params.get('rec') !== '0') enregistrer();
@@ -689,8 +693,13 @@ function aideCamera() {
     return 'L’accès à l’appareil photo a été refusé. Touchez « aA » à gauche de la barre d’adresse, puis « Réglages du site web », « Appareil photo », « Autoriser ». Revenez ici et recommencez.';
   return 'L’accès à l’appareil photo a été refusé. Touchez l’icône à gauche de la barre d’adresse, puis « Autorisations », « Appareil photo », « Autoriser ». Revenez ici et recommencez.';
 }
+function refus(oui) {
+  $('#ptRefus').hidden = !oui; document.documentElement.style.overflow = oui ? 'hidden' : '';
+  if (oui) { $('#ptRefusAide').textContent = aideCamera(); $('#ptRefusEssai').focus({ preventScroll: true }); }
+}
 function echec(raison, res) {
-  ui.raison.textContent = raison === 'camera-refus' ? aideCamera() : (RAISONS[raison] || RAISONS.mesure);
+  if (raison === 'camera-refus') { majGantier(null); ecran('accueil'); return refus(true); }
+  ui.raison.textContent = RAISONS[raison] || RAISONS.mesure;
   majGantier(null);
   ecran('echec');
   if (ATELIER) atelier(res || { ok: false, raison, atelier: seance ? { bilan: seance.bilan() } : {} }, '#ptAtelierEchec', '#ptMesuresEchec');
@@ -1059,6 +1068,8 @@ main = (document.querySelector('input[name="main"]:checked') || {}).value || 'ga
 { const p = document.querySelector('#ptFigMain path'); if (p) MAIN_D = p.getAttribute('d'); }
 
 $('#ptCommencer').addEventListener('click', commencer);
+$('#ptRefusEssai').addEventListener('click', () => { refus(false); commencer(); });
+$('#ptRefusFermer').addEventListener('click', () => refus(false));
 // la main proposée d'office ; un seul lien pour changer
 function majMainTexte() {
   const g = main === 'gauche';

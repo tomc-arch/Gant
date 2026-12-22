@@ -341,6 +341,104 @@ export function affinerCarte(img, approx, bande, pas, large = true) {
   return { ok: false, raison: 'marche' };
 }
 
+/**
+ * La carte en partie cachée (le bout des doigts posé dessus) : chaque bord est relevé sur toute sa longueur,
+ * et la droite est tirée des seuls morceaux visibles (tirage robuste). Si un bord entier manque, ses deux coins
+ * sont placés sur les bords voisins, à la longueur qu'ils avaient à l'image précédente, mise à l'échelle du
+ * bord opposé : la carte ne change pas de dimensions d'une image à l'autre. Il faut au moins trois bords.
+ * approx : coins prévus ; prec : coins de la dernière image où la carte était vue.
+ */
+export function affinerCartePartielle(img, approx, prec, bande = 12) {
+  const cx = (approx[0][0] + approx[1][0] + approx[2][0] + approx[3][0]) / 4;
+  const cy = (approx[0][1] + approx[1][1] + approx[2][1] + approx[3][1]) / 4;
+  const o1 = new Float32Array(3), o2 = new Float32Array(3), pas = 1;
+  const nS = Math.floor((2 * bande) / pas) + 1, g = new Float32Array(nS);
+  const lignes = [], N = 56;
+  for (let k = 0; k < 4; k++) {
+    const p0 = approx[k], p1 = approx[(k + 1) % 4];
+    let dx = p1[0] - p0[0], dy = p1[1] - p0[1]; const L = hyp(dx, dy); dx /= L; dy /= L;
+    let nx = -dy, ny = dx;
+    if (nx * ((p0[0] + p1[0]) / 2 - cx) + ny * ((p0[1] + p1[1]) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
+    const pts = [];
+    for (let q = 0; q < N; q++) {
+      const t = 0.04 + 0.92 * q / (N - 1), bx = p0[0] + dx * L * t, by = p0[1] + dy * L * t;
+      let gmax = 0, im = -1;
+      for (let i = 0; i < nS; i++) {
+        const sv = -bande + i * pas;
+        const ok = rgb(img, bx + nx * (sv - 1), by + ny * (sv - 1), o1) && rgb(img, bx + nx * (sv + 1), by + ny * (sv + 1), o2);
+        g[i] = ok ? hyp(o2[0] - o1[0], o2[1] - o1[1], o2[2] - o1[2]) : 0;
+        if (g[i] > gmax) { gmax = g[i]; im = i; }
+      }
+      if (gmax < 20 || im <= 0 || im >= nS - 1) continue;
+      const a = g[im - 1], b = g[im], c = g[im + 1], den = a - 2 * b + c, ds = den < 0 ? 0.5 * (a - c) / den : 0;
+      const sv = -bande + (im + ds) * pas; pts.push([bx + nx * sv, by + ny * sv, t]);
+    }
+    const D = droiteRobuste(pts, 1.2);
+    // un bord vu : assez de points alignés, et répartis sur au moins un cinquième de sa longueur
+    let ok = false;
+    if (D && D.n >= 10 && Math.abs(D.d[0] * dy - D.d[1] * dx) < 0.2) {
+      const ts = pts.filter(p => residu(D, p) < 1.2).map(p => p[2]);
+      ok = Math.max(...ts) - Math.min(...ts) >= 0.2;
+    }
+    lignes.push(ok ? D : null);
+  }
+  const manque = lignes.map((D, k) => D ? -1 : k).filter(k => k >= 0);
+  if (manque.length > 1) return { ok: false, raison: 'cachee' };
+  const coins = [];
+  for (let k = 0; k < 4; k++) {
+    const A = lignes[(k + 3) % 4], B = lignes[k];
+    coins.push(A && B ? intersection(A, B) : null);
+  }
+  if (manque.length === 1) {
+    const m = manque[0];
+    // coins m et m+1 inconnus ; m+2 et m+3 connus. Le bord opposé (m+2) donne l'échelle.
+    const lg = (q, k) => hyp(q[(k + 1) % 4][0] - q[k][0], q[(k + 1) % 4][1] - q[k][1]);
+    const ca = coins[(m + 2) % 4], cb = coins[(m + 3) % 4];
+    if (!ca || !cb) return { ok: false, raison: 'cachee' };
+    const echelle = hyp(ca[0] - cb[0], ca[1] - cb[1]) / lg(prec, (m + 2) % 4);
+    if (!(echelle > 0.8 && echelle < 1.25)) return { ok: false, raison: 'echelle' };
+    const placer = (depuis, ligne, longueur, vers) => {
+      let u = ligne.d; if ((vers[0] - depuis[0]) * u[0] + (vers[1] - depuis[1]) * u[1] < 0) u = [-u[0], -u[1]];
+      return [depuis[0] + u[0] * longueur, depuis[1] + u[1] * longueur];
+    };
+    // coin m : sur le bord m-1 (de m+3 vers m) ; coin m+1 : sur le bord m+1 (de m+2 vers m+1)
+    coins[m] = placer(cb, lignes[(m + 3) % 4], lg(prec, (m + 3) % 4) * echelle, approx[m]);
+    coins[(m + 1) % 4] = placer(ca, lignes[(m + 1) % 4], lg(prec, (m + 1) % 4) * echelle, approx[(m + 1) % 4]);
+  }
+  if (coins.some(c => !c)) return { ok: false, raison: 'coins' };
+  const s = [0, 1, 2, 3].map(k => hyp(coins[(k + 1) % 4][0] - coins[k][0], coins[(k + 1) % 4][1] - coins[k][1]));
+  const r = Math.max(s[0] + s[2], s[1] + s[3]) / Math.min(s[0] + s[2], s[1] + s[3]);
+  const { ecart, cos } = ecartCarte(img, coins, r);
+  if (ecart > 0.08 || cos > 0.15) return { ok: false, raison: 'proportions' };
+  // les bords vus doivent être des marches franches sur leur partie visible
+  if (!marchesPartielles(img, coins, lignes.map(Boolean))) return { ok: false, raison: 'marche' };
+  return { ok: true, coins, cotes: s, partielle: true, cache: manque.length ? manque[0] : -1, force: 0 };
+}
+
+/** Comme marches(), sur les seuls bords vus, et sur leur seule partie visible (au moins 35 % de chaque bord). */
+function marchesPartielles(img, q, vus) {
+  const cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
+  const a = new Float32Array(3), b = new Float32Array(3);
+  for (let k = 0; k < 4; k++) {
+    if (!vus[k]) continue;
+    const p0 = q[k], p1 = q[(k + 1) % 4];
+    let dx = p1[0] - p0[0], dy = p1[1] - p0[1]; const L = hyp(dx, dy); dx /= L; dy /= L;
+    let nx = -dy, ny = dx;
+    if (nx * ((p0[0] + p1[0]) / 2 - cx) + ny * ((p0[1] + p1[1]) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
+    const e = Math.max(2.5, L * 0.012), forts = [];
+    let n = 0, plus = 0;
+    for (let i = 0; i < 40; i++) {
+      const t = 0.04 + 0.92 * i / 39, x = p0[0] + dx * L * t, y = p0[1] + dy * L * t;
+      if (!rgb(img, x - nx * e, y - ny * e, a) || !rgb(img, x + nx * e, y + ny * e, b)) continue;
+      n++;
+      const d = hyp(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      if (d > 26) { forts.push(d); if (a[0] + a[1] + a[2] > b[0] + b[1] + b[2]) plus++; }
+    }
+    if (n < 20 || forts.length < 0.35 * n || Math.max(plus, forts.length - plus) < 0.8 * forts.length) return false;
+  }
+  return true;
+}
+
 /** Une carte vraisemblable : des marches de couleur franches au ras des bords, et encore un peu plus loin. */
 export function verifierCarte(img, q) {
   const s = [0, 1, 2, 3].map(k => hyp(q[(k + 1) % 4][0] - q[k][0], q[(k + 1) % 4][1] - q[k][1]));
@@ -954,10 +1052,20 @@ export class Seance {
     this.journal = [];
     this.conseil = null; this.alertes = { pouce: 0, vite: 0, carte: 0 };
     this.vitesse = null; this.tCarte = 0; this.dernierGlobal = -1e9; this.carteVue = false;
-    this.horsCadre = 0; this.methode = null; this.dernierCentre = null; this.derniereTaille = null;
-    this.compte = { images: 0, carte: 0, main: 0, mesures: 0, global: 0, suivi: 0, rejet: 0, horsCadre: 0, etapes: {} };
+    this.horsCadre = 0; this.methode = null; this.dernierCentre = null; this.derniereTaille = null; this.derniereCarte = null; this.partielle = false;
+    this.compte = { images: 0, carte: 0, main: 0, mesures: 0, global: 0, suivi: 0, partielle: 0, rejet: 0, horsCadre: 0, etapes: {} };
   }
   focale(w, h) { return this.f || this.R.focaleRel * Math.max(w, h); }
+
+  /** Reprend le geste depuis la main à plat (la main a caché la carte) : on garde la carte, la focale et les compteurs de la carte. */
+  reprendre() {
+    this.images = []; this.plat = []; this.platFin = []; this.longs = [];
+    this.immobile = 0; this.dernierLm = null; this.s0 = 0; this.Bd = null; this.phiZ0 = 0;
+    this.phiMax = 0; this.phiPrec = 0; this.tPrec = 0; this.finStable = 0;
+    this.alertes = { pouce: 0, vite: 0, carte: 0 };
+    if (this.etape !== 'carte') this.etape = 'main';
+    this.compte.reprises = (this.compte.reprises || 0) + 1;
+  }
 
   /** Position prévue de la carte à l'instant t : dernière position, prolongée par sa vitesse (bornée). */
   prevoir(t) {
@@ -984,6 +1092,12 @@ export class Seance {
       // un saut de taille, ou des bords qui ne sont pas des marches franches, trahissent un faux bord
       // (une ligne imprimée, une ombre) : on n'en tient pas compte, la carte sera cherchée à nouveau
       if (r.ok && (Math.abs(Math.log(grandCote(r.coins) / grandCote(this.carte.coins))) > 0.12 || !verifierCarte(img, r.coins))) { r = { ok: false, raison: 'verification' }; this.compte.rejet++; }
+    }
+    // la carte en partie cachée par le bout des doigts : on la suit sur ses morceaux visibles
+    if ((!r || !r.ok) && this.derniereCarte) {
+      const prec = this.derniereCarte, approx = this.carte ? pred : prec;
+      const rp = affinerCartePartielle(img, approx, prec, this.carte ? 12 : 18);
+      if (rp.ok && Math.abs(Math.log(grandCote(rp.coins) / grandCote(prec))) <= 0.12) { r = rp; methode = 'partielle'; }
     }
     if ((!r || !r.ok) && zone && t - this.dernierGlobal >= 120) {
       this.dernierGlobal = t;
@@ -1018,7 +1132,8 @@ export class Seance {
       this.carte = { coins: r.coins, rep, cam: cam0, force: r.force };
       this.carteAbsente = 0; this.carteVue = true; this.tCarte = t; this.methode = methode; this.essaiGlobal = 0;
       this.dernierCentre = ctr; this.derniereTaille = L;
-      this.compte[methode]++;
+      this.derniereCarte = r.coins; this.partielle = methode === 'partielle';
+      this.compte[methode] = (this.compte[methode] || 0) + 1;
       return this.carte;
     }
     this.carteAbsente++;
@@ -1038,7 +1153,10 @@ export class Seance {
     let conseil = null, mesure = null;
     if (!carte) {
       // une image manquée ne change pas la consigne ; plusieurs de suite, si
-      conseil = !this.carteVue ? 'carte' : this.carteAbsente >= 4 ? 'carte-perdue' : this.conseil;
+      // la main est là, et la carte était dans l'image : c'est la main qui la cache (trop pour donner l'échelle)
+      const cachee = this.carteVue && this.etape !== 'carte' && lm && this.derniereCarte && this.carteAbsente >= 2 &&
+        this.derniereCarte.every(p => p[0] > 0 && p[1] > 0 && p[0] < img.w && p[1] < img.h);
+      conseil = !this.carteVue ? 'carte' : cachee ? 'carte-cachee' : this.carteAbsente >= 4 ? 'carte-perdue' : this.conseil;
       return this.etat(conseil, null, t);
     }
     cp.carte++;

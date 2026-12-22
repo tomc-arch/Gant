@@ -864,8 +864,8 @@ function carteMaison(k, d, maintenant) {
     style(m.el, 'w', 'width', m.w + 'px'); style(m.el, 'h', 'height', m.h + 'px');
     style(m.carte, 'r', 'borderRadius', (0.029 * m.w).toFixed(2) + 'px');
   }
-  // la main arrive : le bas de la carte de la Maison s'efface, pour que l'on voie ses doigts posés dessus
-  const masque = parcours.phase === 'carte' || parcours.phase === 'carte-placee' ? 'none' : 'linear-gradient(#000 52%,transparent 80%)';
+  // la main arrive : le bas de la carte de la Maison devient translucide : on voit ses doigts, la carte du client reste voilée
+  const masque = parcours.phase === 'carte' || parcours.phase === 'carte-placee' ? 'none' : 'linear-gradient(#000 62%,rgba(0,0,0,.5) 84%)';
   style(m.carte, 'm1', 'webkitMaskImage', masque); style(m.carte, 'm2', 'maskImage', masque);
   const Hc = M.homographie([[0, 0], [1, 0], [1, 1], [0, 1]], Q);
   if (!Hc) return;

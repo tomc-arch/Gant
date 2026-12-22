@@ -285,6 +285,7 @@ body.ppon .crumb{position:absolute;z-index:5;left:0;right:0;top:var(--hh);paddin
 .pf.s4 .seg,.pf.s4 .fl,.pf.s4 .tl,.pf.s4 .go,.pf.s4 .lg,.pf.s4 .t,.pf.s4 .em{opacity:0;pointer-events:none;transition:opacity .4s ease}
 </style>
 <script src="gants-config.js"></script>
+<script src="/clavier.js?v=20261222a"></script>
 <link rel="preload" href="/fonts/Inter-Light.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/charte.css?v=20261212b">
 <script src="/charte.js?v=20261212b" defer></script>
@@ -486,7 +487,9 @@ function setCode(on){
 apl.addEventListener('click',function(){setCode(!gate.classList.contains('code'))});
 apx.addEventListener('click',function(){setCode(false)});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&gate.classList.contains('code')&&!S)setCode(false)});
+apin.addEventListener('beforeinput',function(e){if(busy)e.preventDefault()});
 apin.addEventListener('input',function(){
+  if(busy)return;
   var v=apin.value.replace(/\D/g,'').slice(0,4);if(v!==apin.value)apin.value=v;
   bar(v.length);msg('');
   if(v.length===4)verify(v);
@@ -494,10 +497,10 @@ apin.addEventListener('input',function(){
 function fail(err){
   msg(err==='locked'?'Trop d’essais. Réessayez dans quelques minutes.':(err==='code'||err==='invalid'?'Code incorrect.':'Connexion impossible. Réessayez.'));
   gate.classList.remove('chk');gate.classList.add('bad');
-  setTimeout(function(){gate.classList.remove('bad');apin.value='';bar(0);apin.focus()},reduce?120:300);
+  setTimeout(function(){gate.classList.remove('bad');apin.value='';bar(0);if(err==='locked')MHClavier.fermer(apin);else MHClavier.rouvrir(apin)},reduce?120:300);
 }
 function verify(code){
-  if(busy)return;busy=true;apin.readOnly=true;gate.classList.add('chk');
+  if(busy)return;busy=true;MHClavier.masquer(apin);gate.classList.add('chk');
   post('prive_ouvrir',{code:code,genre:G}).then(function(d){
     if(!(d&&d.ok&&d.cle))throw new Error(d&&d.error||'net');
     S={code:code,prenom:String(d.prenom||''),civ:String(d.civ||''),key:null,cle:String(d.cle)};
@@ -506,6 +509,7 @@ function verify(code){
     S.key=k;return loadBin('contenu-'+G);
   }).then(function(pl){
     C=JSON.parse(new TextDecoder().decode(pl));
+    MHClavier.fermer(apin);
     remember();
     buildGrid();
     gate.classList.add('ok');
@@ -513,7 +517,7 @@ function verify(code){
       gate.classList.add('out');
       setTimeout(function(){main.setAttribute('data-v','pv');show('pv',true)},reduce?0:380);
     },reduce?0:280);
-  }).catch(function(e){S=null;fail(e&&e.message&&['code','locked','invalid'].indexOf(e.message)>=0?e.message:'net')}).then(function(){busy=false;apin.readOnly=false});
+  }).catch(function(e){S=null;fail(e&&e.message&&['code','locked','invalid'].indexOf(e.message)>=0?e.message:'net')}).then(function(){busy=false});
 }
 
 /* ---------- vues ---------- */

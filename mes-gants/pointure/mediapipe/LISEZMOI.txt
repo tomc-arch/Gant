@@ -1,0 +1,4 @@
+MediaPipe Tasks Vision 0.10.34 (@mediapipe/tasks-vision, Google), copie hébergée sur le site.
+Fichiers repris tels quels du paquet npm, sous licence Apache 2.0 (texte complet : LICENSE).
+Seul changement : la ligne « sourceMappingURL » retirée de vision_bundle.mjs.
+Le modèle de la main (../hand_landmarker.task) est celui de MediaPipe Hand Landmarker, sous la même licence.

@@ -16,7 +16,7 @@ const params = new URLSearchParams(location.search);
 const ATELIER = params.get('atelier') === '1';
 
 export const CONFIG = {
-  mediapipe: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.34',
+  mediapipe: new URL('./mediapipe', import.meta.url).href,   // MediaPipe Tasks Vision 0.10.34, hébergé sur le site (aucun service extérieur)
   modele: 'pointure/hand_landmarker.task',
   traitement: 720,                 // largeur (px) de l'image analysée, téléphone en portrait
   rituel: {                        // le relevé affiché après le geste

@@ -1286,7 +1286,8 @@ function refusAcces(err) {
   messageAcces(err === 'locked' ? 'Trop d’essais. Réessayez dans quelques minutes.'
     : (err === 'code' || err === 'invalid' ? 'Code incorrect.' : 'Connexion impossible. Réessayez.'));
   acces.gate.classList.remove('chk'); acces.gate.classList.add('bad');
-  setTimeout(() => { acces.gate.classList.remove('bad'); acces.champ.value = ''; acces.barre.style.transform = 'scaleX(0)'; acces.champ.focus(); }, 300);
+  setTimeout(() => { acces.gate.classList.remove('bad'); acces.champ.value = ''; acces.barre.style.transform = 'scaleX(0)';
+    if (err === 'locked') MHClavier.fermer(acces.champ); else MHClavier.rouvrir(acces.champ); }, 300);
 }
 function entrer() {
   if (!TACTILE && !ATELIER && !window.__ptEssai) return montrerBureau();     // ordinateur : on poursuit sur le téléphone
@@ -1294,13 +1295,16 @@ function entrer() {
   chargerTuto();
   preparerModele().catch(() => {});             // le modèle de la main (une vingtaine de Mo) se charge dès maintenant, la personne vient de se lancer
 }
+acces.champ.addEventListener('beforeinput', e => { if (acces.occupe) e.preventDefault(); });
 acces.champ.addEventListener('input', () => {
+  if (acces.occupe) return;
   const v = acces.champ.value.replace(/\D/g, '').slice(0, 4);
   if (v !== acces.champ.value) acces.champ.value = v;
   acces.barre.style.transform = `scaleX(${v.length / 4})`; messageAcces('');
   if (v.length === 4 && !acces.occupe) {
-    acces.occupe = true; acces.champ.readOnly = true; acces.gate.classList.add('chk');
+    acces.occupe = true; MHClavier.masquer(acces.champ); acces.gate.classList.add('chk');
     ouvrir(v).then(d => {
+      MHClavier.fermer(acces.champ);
       memoriserAcces(d, v);
       if (!TACTILE) creerRelais(v);                         // pendant que l'accès s'ouvre, le jeton du code QR se prépare
       acces.gate.classList.add('ok');                       // la barre se referme, nette…
@@ -1320,7 +1324,7 @@ acces.champ.addEventListener('input', () => {
     }).catch(e => {
       const m = e && e.message;
       refusAcces(['code', 'locked', 'invalid'].includes(m) ? m : 'net');
-    }).finally(() => { acces.occupe = false; acces.champ.readOnly = false; });
+    }).finally(() => { acces.occupe = false; });
   }
 });
 // rien n'est conservé : revenir sur la page par « précédent » referme l'accès

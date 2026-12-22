@@ -654,7 +654,7 @@ else{setTimeout(function(){try{inp.focus({preventScroll:true});}catch(e){}},400)
 <script>
 /* sur téléphone, une fois l'accès ouvert, le modèle de la main se télécharge en arrière-plan : la mesure démarrera sans attente */
 try{if(navigator.maxTouchPoints>0&&sessionStorage.getItem('mhg'))addEventListener('load',function(){setTimeout(function(){
-  var m='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.34';
+  var m='mes-gants/pointure/mediapipe';
   ['mes-gants/pointure/hand_landmarker.task',m+'/vision_bundle.mjs',m+'/wasm/vision_wasm_internal.js',m+'/wasm/vision_wasm_internal.wasm'].forEach(function(u){
     try{fetch(u,{cache:'force-cache',priority:'low'}).then(function(r){return r.arrayBuffer()}).catch(function(){})}catch(e){}});
 },2000)})}catch(e){}

@@ -10,7 +10,7 @@
  * Mode atelier (?atelier=1) : diagnostics à l'écran, enregistrement de la vidéo brute et du journal de
  * chaque image, partage des deux fichiers, relecture d'une vidéo enregistrée, mesures détaillées.
  */
-import * as M from './moteur.js?v=20261222a';
+import * as M from './moteur.js?v=20261222b';
 
 const params = new URLSearchParams(location.search);
 const ATELIER = params.get('atelier') === '1';

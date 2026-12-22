@@ -29,10 +29,11 @@ export const CONFIG = {
   },
   contact: 'contact@marchais-honore.com',
   afficherForme: false,            // la forme de la main reste masquée tant qu'elle n'est pas étalonnée
-  cadre: { cx: 0.5, cy: 0.3, l: 0.9, h: 0.48 }, // la zone où la carte est cherchée : centre, largeur, hauteur (fractions de l'image).
+  cadre: { cx: 0.5, cy: 0.33, l: 0.9, h: 0.54 }, // la zone où la carte est cherchée : centre, largeur, hauteur (fractions de l'image).
                                                    // La carte peut y bouger : seul compte qu'elle y reste.
-  carte: 0.32,                     // la carte dessinée par les quatre équerres (fraction de la largeur), au plus
-  repere: { cx: 0.5, cy: 0.23, D: 220 }, // où sont les équerres, et la hauteur de téléphone (mm) qu'elles invitent à prendre
+  carte: 0.32,                     // la carte type, tant qu'elle n'est pas posée (fraction de la largeur)
+  repere: { cy: 0.45, l: 0.59 },   // les équerres, aux proportions de la maquette : hauteur du centre et largeur, en fractions de l'écran.
+                                   // Elles invitent à poser la carte ; elle est repérée bien avant de les remplir.
   parcours: {                      // durées d'affichage du parcours (ms)
     cartePlacee: 1500,             // « Carte placée », le temps du contour et du tick
     mainPlacee: 950,               // le deuxième tick, avant l'écran bleu
@@ -243,8 +244,14 @@ function avancer(t) {
   // les corrections ne s'écrivent que lorsqu'il y a quelque chose à faire
   const ouvert = ['carte', 'main', 'rouler'].includes(parcours.phase);
   let c = ouvert ? scene.code : null;
-  if (ouvert && !CORRECTIONS.has(c) && parcours.phase === 'main' && etat.carte && centreQ(etat.carte)[1] > 0.42 * trait.height) c = 'carte-basse';
+  if (ouvert && !CORRECTIONS.has(c) && parcours.phase === 'main' && etat.carte) c = placeMain(etat.carte);
   corriger(c);
+}
+/** La main tient-elle sous la carte, dans l'image ? Sinon, on demande de remonter la carte ou d'éloigner le téléphone. */
+function placeMain(q) {
+  const mm = grandCote(q) / M.CARTE.L, ys = q.map(p => p[1]), H = trait.height;
+  if (Math.max(...ys) + (CONFIG.main.ecart + CONFIG.main.longueur) * mm < 0.99 * H) return null;
+  return Math.min(...ys) > 0.12 * H ? 'carte-basse' : 'eloigner';
 }
 function cacher() {
   if (seance.reprendre) seance.reprendre();
@@ -740,8 +747,8 @@ function peindreScene(maintenant) {
  *  glissent sur ses coins et s'épaississent l'une après l'autre. À la validation, elles se rejoignent en un contour. */
 let coinsEq = null;
 function repereCartePx() {
-  const W = trait.width, H = trait.height, R = CONFIG.repere;
-  const l = Math.min(CONFIG.carte * W, M.CARTE.L * seance.focale(W, H) / R.D), h = l * M.CARTE.l / M.CARTE.L, x = R.cx * W - l / 2, y = R.cy * H - h / 2;
+  const W = trait.width, H = trait.height, R = CONFIG.repere, l = R.l * W * ui.scene.clientWidth / (parseFloat(ui.vue.style.width) || ui.scene.clientWidth);
+  const h = l * M.CARTE.l / M.CARTE.L, x = (W - l) / 2, y = R.cy * H - h / 2;
   return [[x, y], [x + l, y], [x + l, y + h], [x, y + h]];
 }
 function equerres(ctx, k, d, dt) {

@@ -254,6 +254,7 @@ main{padding-top:var(--hh);min-height:calc(100vh - var(--fh))}
 </style>
 <meta name="robots" content="noindex,nofollow">
 <script src="gants-config.js"></script>
+<script src="/clavier.js?v=20261222a"></script>
 <link rel="preload" href="/fonts/Inter-Light.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/charte.css?v=20261212b">
 <script src="/charte.js?v=20261212b" defer></script>
@@ -393,18 +394,21 @@ function renderDown(busy){
   put('<div class="er"><p>'+(busy?'Trop de recherches successives. Patientez une minute, puis réessayez.':'Le service est momentanément indisponible. Réessayez dans quelques instants.')+'</p><p>Vous pouvez aussi <a href="mailto:'+MAIL+'">écrire à nos équipes</a>.</p></div>');
 }
 
-function lookup(raw){
+function lookup(raw,saisi){ /* saisi : numéro tapé dans le champ (et non reçu par un lien) */
   var ref=normRef(raw),t=++tok;
+  function refus(){renderError();if(saisi)MHClavier.rouvrir(inp);}
   setHas(true);
-  if(!ref){root.classList.remove('busy');renderError();return;}
+  if(!ref){root.classList.remove('busy');refus();return;}
+  if(saisi)MHClavier.masquer(inp);
   inp.value=ref;root.classList.add('busy');
   call('get',{ref:ref},false).then(function(d){
     if(t!==tok)return;root.classList.remove('busy');
+    if(d&&d.ok&&!d.found){refus();return;}
+    if(saisi)MHClavier.fermer(inp);
     if(!d||!d.ok){renderDown(d&&d.error==='busy');return;}
-    if(!d.found){renderError();return;}
     try{history.replaceState(null,'',location.pathname+'?ref='+encodeURIComponent(ref));}catch(e){}
     if(d.state==='making')renderMaking(d);else renderDelivered(d);
-  }).catch(function(){if(t!==tok)return;root.classList.remove('busy');renderDown(false);});
+  }).catch(function(){if(t!==tok)return;root.classList.remove('busy');if(saisi)MHClavier.fermer(inp);renderDown(false);});
 }
 
 /* ---------- paire en conception ---------- */
@@ -625,16 +629,20 @@ function renderTransfer(token){
 }
 
 /* ---------- saisie ---------- */
-form.addEventListener('submit',function(e){e.preventDefault();lookup(inp.value);});
-pen.addEventListener('click',function(){inp.focus();inp.select();});
+form.addEventListener('submit',function(e){e.preventDefault();if(root.classList.contains('busy')&&tok&&normRef(inp.value)===inp.value)return;lookup(inp.value,true);});
+pen.addEventListener('click',function(){MHClavier.rouvrir(inp);inp.select();});
 /* retour au menu de « Mes gants » : champ du numéro et bouton « ma pointure de main » */
 document.getElementById('mgBack').addEventListener('click',function(){
-  tok++;stopTilt();stopTilt=function(){};
+  tok++;stopTilt();stopTilt=function(){};MHClavier.fermer(inp);
   root.classList.remove('has','busy');out.classList.remove('on');out.innerHTML='';inp.value='';
   try{history.replaceState(null,'',location.pathname)}catch(e){}
   window.scrollTo(0,0);
 });
-inp.addEventListener('input',function(){inp.value=inp.value.toUpperCase();});
+/* trois lettres, tiret, quatre chiffres (MHJ-0001) : la recherche part dès le dernier caractère, tiret tapé ou non */
+inp.addEventListener('input',function(e){
+  var v=inp.value.toUpperCase();if(v!==inp.value)inp.value=v;
+  if(!/^delete/.test(e.inputType||'')&&/^[A-Z]{3}-?\d{4}$/.test(v.replace(/\s+/g,'')))lookup(v,true);
+});
 
 var q=new URLSearchParams(location.search);
 if(q.get('transfert'))renderTransfer(String(q.get('transfert')));

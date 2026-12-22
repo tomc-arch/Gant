@@ -37,6 +37,7 @@ export const CONFIG = {
     cartePlacee: 1500,             // « Carte placée », le temps du contour et du tick
     mainPlacee: 950,               // le deuxième tick, avant l'écran bleu
     pause: 1900,                   // l'écran bleu et la rose, au moins
+    cachee: 600, cacheeMin: 1800,  // carte cachée par la main : délai avant de le dire, puis durée d'affichage
     retour: 900,                   // main partie pendant l'écran bleu : on attend ce délai avant de revenir à l'étape
     jauge: { carte: 0.33, main: 0.45 },
   },
@@ -57,7 +58,7 @@ export const CONFIG = {
     mesures: 10,                   // relevés avant de décider (un tous les 3 images : une seconde environ)
     attente: 1500,                 // après l'allumage, temps laissé à l'exposition pour se régler (ms)
   },
-  main: { ecart: 24, decalage: 28, longueur: 185 }, // silhouette guide, calée sur la carte : écart sous la carte, décalage vers le pouce, longueur (mm)
+  main: { ecart: -12, decalage: 28, longueur: 185 }, // silhouette guide, calée sur la carte : écart sous la carte (négatif : le bout des doigts est posé dessus), décalage vers le pouce, longueur (mm)
   dureeMax: 90000,                 // au-delà, on propose de parler à un gantier
 };
 if (ATELIER && params.get('cadre')) {
@@ -76,8 +77,9 @@ const TEXTES = {
   'carte-placee': ['Carte placée', 'Elle sert d’étalon : ne la déplacez plus.'],
   'carte-perdue': ['Gardez la carte dans l’image.', 'Elle sert d’étalon pendant tout le geste.'],
   lampe: ['La lampe du téléphone s’allume.', 'La pièce est un peu sombre : elle éclaire la table.'],
-  main: ['Placez votre main près de la carte', 'Sur les pointillés, sans couvrir la carte.'],
+  main: ['Posez le bout des doigts sur la carte', 'Suivez les pointillés, pouce écarté.'],
   pouce: ['Écartez bien le pouce.', 'Les autres doigts restent serrés.'],
+  cachee: ['Votre main a caché la carte', 'Reculez-la un peu pour reprendre la mesure.'],
   pause: ['Ne bougez plus', 'Nous relevons votre main.'],
   rouler: ['Retournez lentement votre main', 'Côté petit doigt, jusqu’à poser le dos.'],
   lent: ['Plus lentement.', 'Le geste se fait en quatre à cinq secondes.'],
@@ -217,7 +219,12 @@ function avancer(t) {
   const etat = scene && scene.etat; if (!etat) return;
   const P = CONFIG.parcours, e = etat.etape, duree = t - parcours.depuis;
   const tient = (oui) => { if (oui) parcours.perdu = 0; else if (!parcours.perdu) parcours.perdu = t; return !parcours.perdu || t - parcours.perdu < P.retour; };
+  // la main cache la carte : on le dit, et la mesure reprend depuis la pose de la main (la carte, elle, reste acquise)
+  if (scene.code !== 'carte-cachee') parcours.cachee = 0;
+  else if (!parcours.cachee) parcours.cachee = t;
+  if (parcours.cachee && t - parcours.cachee > P.cachee && !['carte', 'carte-placee', 'cachee'].includes(parcours.phase)) return cacher();
   switch (parcours.phase) {
+    case 'cachee': if (!parcours.cachee && duree > P.cacheeMin) phase('main'); break;
     case 'carte': if (e !== 'carte') { phase('carte-placee'); valider(1); } break;
     case 'carte-placee': if (duree > P.cartePlacee) phase('main'); break;
     case 'main': if (e !== 'main' && scene.memeEtape >= (e === 'immobile' ? 2 : 1)) { phase('main-placee'); valider(2); } break;
@@ -238,6 +245,13 @@ function avancer(t) {
   let c = ouvert ? scene.code : null;
   if (ouvert && !CORRECTIONS.has(c) && parcours.phase === 'main' && etat.carte && centreQ(etat.carte)[1] > 0.42 * trait.height) c = 'carte-basse';
   corriger(c);
+}
+function cacher() {
+  if (seance.reprendre) seance.reprendre();
+  parcours.valides = Math.min(parcours.valides, 1);
+  ui.ticks.forEach((e, i) => { if (i) e.classList.remove('on'); });
+  jauge(CONFIG.parcours.jauge.carte); vibrer(20);
+  phase('cachee');
 }
 const patienter = (ms) => new Promise(r => setTimeout(r, Math.max(0, ms)));
 /** Le geste est terminé : dernier tick, puis l'écran bleu, le temps du calcul. */
@@ -850,6 +864,9 @@ function carteMaison(k, d, maintenant) {
     style(m.el, 'w', 'width', m.w + 'px'); style(m.el, 'h', 'height', m.h + 'px');
     style(m.carte, 'r', 'borderRadius', (0.029 * m.w).toFixed(2) + 'px');
   }
+  // la main arrive : le bas de la carte de la Maison s'efface, pour que l'on voie ses doigts posés dessus
+  const masque = parcours.phase === 'carte' || parcours.phase === 'carte-placee' ? 'none' : 'linear-gradient(#000 52%,transparent 80%)';
+  style(m.carte, 'm1', 'webkitMaskImage', masque); style(m.carte, 'm2', 'maskImage', masque);
   const Hc = M.homographie([[0, 0], [1, 0], [1, 1], [0, 1]], Q);
   if (!Hc) return;
   const E = [[-g, -g], [1 + g, -g], [1 + g, 1 + g], [-g, 1 + g]].map(p => M.appliquer(Hc, p[0], p[1]));
@@ -860,12 +877,12 @@ function carteMaison(k, d, maintenant) {
 
 }
 
-/** La main en pointillés, calée sur la carte réelle : même échelle, juste dessous, doigts vers le haut. Au moment du
+/** La main en pointillés, calée sur la carte réelle : même échelle, le bout des doigts posé sur son bord bas. Au moment du
  *  retournement, elle montre le geste : elle bascule autour du petit doigt, jusqu'au dos, puis recommence. */
 let ancre = null;
 function mainGuide(ctx, k, d, dt, maintenant) {
   const ph = parcours.phase, etat = scene && scene.etat;
-  const pose = ph === 'main' || ph === 'main-placee', demo = ph === 'rouler' && etat && etat.progression < 0.3;
+  const pose = ph === 'main' || ph === 'cachee' || ph === 'main-placee', demo = ph === 'rouler' && etat && etat.progression < 0.3;
   dessin.main = vers(dessin.main, pose || demo ? 1 : 0, dt, 0.25);
   if (carton && carton.e && carton.a > 0.5) {
     const q = carton.e[2], g = centreQ(q), L = grandCote(q), bas = Math.max(...q.map(p => p[1]));

@@ -229,25 +229,53 @@ body.pt-imm main{padding-top:0;min-height:0}
 .pt-rec::before{content:"";width:7px;height:7px;border-radius:50%;background:#e5484d;animation:ptrec 1.4s ease-in-out infinite}
 .pt.enr .pt-rec{display:flex}
 @keyframes ptrec{50%{opacity:.25}}
-.pt-vue{position:relative;flex:0 0 auto;width:min(100%,calc((100dvh - env(safe-area-inset-top) - 7.5rem) * var(--ar,.75)));aspect-ratio:var(--ar,.75);margin:0 auto;background:#05050b;overflow:hidden}
+/* la scène occupe tout l'écran dès l'ouverture ; le film (vidéo + calque) la remplit, recadré au centre : sa taille est posée par cadrer() */
+.pt-scene{position:relative;flex:1 1 0;min-height:0;width:100%;background:var(--nuit);overflow:hidden}
+.pt-vue{position:absolute;inset:0}
 .pt-vue video,.pt-vue canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.pt-vue video{object-fit:contain}
+.pt-vue video{object-fit:cover}
+.pt-vue{opacity:0;transition:opacity .7s ease}
+.pt-camera.vif .pt-vue{opacity:1}
 .pt-attente{position:absolute;inset:0;display:grid;place-items:center;font:400 15px/1.3 var(--serif);color:rgba(248,247,244,.7);transition:opacity .6s ease}
 .pt-attente[hidden]{display:grid;opacity:0;pointer-events:none}
-.pt-panneau{flex:1 1 auto;min-height:6rem;padding:1.2rem var(--pad) calc(1rem + env(safe-area-inset-bottom));width:100%;background:var(--iv)}
-.pt-panneau>*{width:min(100%,526px);margin-left:auto;margin-right:auto}
+.pt-panneau{flex:0 0 auto;display:flex;align-items:center;gap:1rem;min-height:5.2rem;padding:.9rem var(--pad) calc(.9rem + env(safe-area-inset-bottom));width:100%;background:var(--iv)}
+.pt-dit{flex:1 1 auto;min-width:0}
 .pt-consigne{color:var(--nuit);transition:opacity .35s ease}
-.pt-aide{margin-top:.5rem;line-height:1.5;color:rgba(13,12,26,.6);transition:opacity .35s ease}
+.pt-aide{margin-top:.3rem;line-height:1.4;color:rgba(13,12,26,.6);transition:opacity .35s ease}
 .pt-panneau.va .pt-consigne,.pt-panneau.va .pt-aide{opacity:0}
 /* sur l'image : la jauge du geste et, dessous, la correction du moment */
 .pt-x{position:absolute;left:.15rem;top:.15rem;z-index:5;width:2.75rem;height:2.75rem;display:grid;place-items:center;background:none;border:0;padding:0;cursor:pointer;color:var(--iv);opacity:.8;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 0 4px rgba(0,0,0,.55))}
 .pt-x svg{width:16px;height:16px}
-.pt-jauge{position:absolute;left:0;right:0;bottom:0;padding:2.6rem 5.5% .9rem;pointer-events:none;z-index:3}
-.pt-prog{position:relative;height:3px;border-radius:3px;background:rgba(248,247,244,.4);box-shadow:0 0 8px rgba(0,0,0,.35);opacity:0;transition:opacity .5s ease}
+.pt-jauge{position:absolute;left:0;right:0;bottom:0;pointer-events:none;z-index:3}
+.pt-prog{position:relative;height:5px;opacity:0;transition:opacity .5s ease}
 .pt-prog.on{opacity:1}
-.pt-prog i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;width:var(--p,0%);background:var(--iv);transition:width .25s linear}
-.pt-legende{min-height:1.4em;margin-top:.6rem;line-height:1.35;color:var(--iv);text-shadow:0 1px 8px rgba(0,0,0,.55);opacity:0;transition:opacity .35s ease}
+.pt-prog i{position:absolute;inset:0;background:var(--iv);transform:scaleX(var(--p,0));transform-origin:left center;transition:transform .7s cubic-bezier(.22,1,.36,1)}
+.pt-legende{padding:0 var(--pad) .8rem;line-height:1.35;color:var(--iv);text-shadow:0 1px 8px rgba(0,0,0,.6);opacity:0;transition:opacity .35s ease}
 .pt-legende.on{opacity:1}
+/* les validations : le cercle se trace, se remplit, la coche s'écrit */
+.pt-ticks{flex:0 0 auto;display:flex;align-items:center;--t:28px}
+.pt-tick{display:block;width:0;height:var(--t);opacity:0;transition:width .45s cubic-bezier(.22,1,.36,1),margin .45s cubic-bezier(.22,1,.36,1),opacity .2s}
+.pt-tick.on{width:var(--t);margin-left:.4rem;opacity:1}
+.pt-tick svg{display:block;width:var(--t);height:var(--t);overflow:visible}
+.pt-tick .c{fill:none;stroke:var(--nuit);stroke-width:1.2;stroke-dasharray:82;stroke-dashoffset:82;transform:rotate(-90deg);transform-origin:14px 14px}
+.pt-tick .f{fill:var(--nuit);transform:scale(0);transform-origin:14px 14px}
+.pt-tick .v{fill:none;stroke:var(--iv);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:18;stroke-dashoffset:18}
+.pt-tick.on .c{animation:pttrace .5s cubic-bezier(.65,0,.35,1) .1s forwards}
+.pt-tick.on .f{animation:ptplein .38s cubic-bezier(.3,1.25,.5,1) .52s forwards}
+.pt-tick.on .v{animation:pttrace .3s cubic-bezier(.3,0,.2,1) .72s forwards}
+.pt-tick.on svg{animation:ptpop .5s cubic-bezier(.22,1,.36,1) .72s}
+@keyframes pttrace{to{stroke-dashoffset:0}}
+@keyframes ptplein{to{transform:scale(1)}}
+@keyframes ptpop{35%{transform:scale(1.13)}}
+/* la pause : la rose de la Maison, sur le bleu marine à 80 % */
+.pt-pause{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:rgba(33,44,89,.8);opacity:0;pointer-events:none;transition:opacity .55s ease}
+.pt-pause.on{opacity:1}
+.pt-pause svg{width:clamp(92px,27vw,128px);height:auto;overflow:visible;fill:var(--iv)}
+.pt-pause .sh{opacity:0;transform-box:fill-box;transform-origin:center}
+.pt-pause.on .sh{animation:ptrose 2.4s cubic-bezier(.45,0,.25,1) calc(var(--d)*.11s) infinite both}
+@keyframes ptrose{0%{opacity:0;transform:translate(calc(var(--x)*.45),calc(var(--y)*.45)) scale(.7)}38%,74%{opacity:1;transform:none}100%{opacity:0;transform:scale(.94)}}
+.pt-pause .s0{--d:0;--x:70px;--y:55px}.pt-pause .s1{--d:1;--x:-60px;--y:55px}.pt-pause .s2{--d:2;--x:-70px;--y:-5px}.pt-pause .s3{--d:3;--x:0px;--y:-60px}.pt-pause .s4{--d:4;--x:70px;--y:-5px}
+@media (prefers-reduced-motion:reduce){.pt-pause.on .sh{animation:none;opacity:1}.pt-tick.on .c,.pt-tick.on .f,.pt-tick.on .v{animation-duration:.01s;animation-delay:0s}.pt-tick.on svg{animation:none}}
 .pt-diag{position:absolute;left:.45rem;top:.45rem;z-index:3;margin:0;padding:.35rem .5rem;font:10.5px/1.35 var(--mono);color:#c9f7d4;background:rgba(5,5,11,.55);white-space:pre;pointer-events:none}
 
 /* le relevé : la liste se remplit */
@@ -351,7 +379,7 @@ body.pt-imm main{padding-top:0;min-height:0}
           <p class="pt-sur"><a class="pt-fil" href="../mes-gants.html">Mes gants</a><span aria-hidden="true"> · </span>Ma pointure de main</p>
           <p class="pt-salut" id="ptSalut" hidden></p>
           <h1 class="pt-h" id="ptTitre">Votre taille de main Marchais-Honoré, relevée comme à l’atelier.</h1>
-          <p class="pt-lead">Le gantier commence toujours par la main. Posez la vôtre à plat sur une table, près d’une carte, puis faites-la rouler sur le côté : la maison en déduit votre taille de main Marchais-Honoré.</p>
+          <p class="pt-lead">Le gantier commence toujours par la main. Posez la vôtre à plat sur une table, près d’une carte, puis retournez-la lentement : la maison en déduit votre taille de main Marchais-Honoré.</p>
           <div class="pt-tuto" id="ptTuto" data-slot="pointure_tuto" hidden></div>
           <figure class="pt-fig" aria-hidden="true">
             <svg viewBox="14 92 290 282" fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -368,7 +396,7 @@ body.pt-imm main{padding-top:0;min-height:0}
           <ol class="pt-req">
             <li><span>I</span><div><b>Une carte</b> au format carte bancaire : transport, fidélité, permis… Elle sert d’étalon et reste masquée à l’écran.</div></li>
             <li><span>II</span><div><b>Une table unie</b>, plutôt sombre, sous une bonne lumière.</div></li>
-            <li><span>III</span><div><b>Une minute</b>, le téléphone tenu de l’autre main, à une trentaine de centimètres au-dessus de la table.</div></li>
+            <li><span>III</span><div><b>Une minute</b>, le téléphone tenu de l’autre main, à 20 ou 25 centimètres au-dessus de la table.</div></li>
           </ol>
           <fieldset class="pt-mains" hidden>
             <legend>Main mesurée en premier</legend>
@@ -412,21 +440,27 @@ body.pt-imm main{padding-top:0;min-height:0}
       <!-- 1 ter. téléphone, après la connexion sur ordinateur -->
       <!-- 2. caméra -->
       <section class="pt-ec pt-camera" aria-label="Relevé de la pointure">
-        <div class="pt-vue" id="ptVue">
-          <video id="ptVideo" playsinline muted autoplay></video>
-          <canvas id="ptCalque"></canvas>
+        <div class="pt-scene" id="ptScene">
+          <div class="pt-vue" id="ptVue">
+            <video id="ptVideo" playsinline muted autoplay></video>
+            <canvas id="ptCalque"></canvas>
+          </div>
           <p class="pt-attente" id="ptAttente">Un instant…</p>
           <button type="button" class="pt-x" id="ptArret" aria-label="Arrêter"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
           <span class="pt-rec">REC</span>
           <pre class="pt-diag" id="ptDiag" hidden></pre>
+          <div class="pt-pause" id="ptPause" aria-hidden="true"></div>
           <div class="pt-jauge">
-            <div class="pt-prog" id="ptProg" role="progressbar" aria-label="Avancement du geste"><i></i></div>
             <p class="pt-legende" id="ptLegende" aria-live="polite"></p>
+            <div class="pt-prog" id="ptProg" role="progressbar" aria-label="Avancement de la mesure" aria-valuemin="0" aria-valuemax="100"><i></i></div>
           </div>
         </div>
         <div class="pt-panneau" id="ptPanneau">
-          <p class="pt-consigne" id="ptConsigne" aria-live="polite"></p>
-          <p class="pt-aide" id="ptAide"></p>
+          <div class="pt-dit">
+            <p class="pt-consigne" id="ptConsigne" aria-live="polite"></p>
+            <p class="pt-aide" id="ptAide"></p>
+          </div>
+          <div class="pt-ticks" id="ptTicks" aria-hidden="true"><span class="pt-tick"><svg viewBox="0 0 28 28"><circle class="c" cx="14" cy="14" r="13"/><circle class="f" cx="14" cy="14" r="13.6"/><path class="v" d="M8.6 14.4l3.7 3.7 7.2-7.6"/></svg></span><span class="pt-tick"><svg viewBox="0 0 28 28"><circle class="c" cx="14" cy="14" r="13"/><circle class="f" cx="14" cy="14" r="13.6"/><path class="v" d="M8.6 14.4l3.7 3.7 7.2-7.6"/></svg></span><span class="pt-tick"><svg viewBox="0 0 28 28"><circle class="c" cx="14" cy="14" r="13"/><circle class="f" cx="14" cy="14" r="13.6"/><path class="v" d="M8.6 14.4l3.7 3.7 7.2-7.6"/></svg></span></div>
         </div>
       </section>
 
@@ -545,7 +579,7 @@ body.pt-imm main{padding-top:0;min-height:0}
   if(bt)bt.addEventListener('click',function(){var o=hdr.classList.toggle('open');bt.setAttribute('aria-expanded',o?'true':'false')});
 })();
 </script>
-<script type="module" src="pointure/page.js?v=20261212a"></script>
+<script type="module" src="pointure/page.js?v=20261222u"></script>
 <script>(function(){var m=window.matchMedia('(max-width:760px)'),L=[].slice.call(document.querySelectorAll('.nav>li.has-sub'));L.forEach(function(li){var a=li.querySelector('a');if(li.querySelector('.sub [aria-current]'))li.classList.add('open');a.setAttribute('aria-expanded',li.classList.contains('open')?'true':'false');a.addEventListener('click',function(e){if(!m.matches)return;e.preventDefault();var o=!li.classList.contains('open');L.forEach(function(x){x.classList.remove('open');x.querySelector('a').setAttribute('aria-expanded','false')});if(o){li.classList.add('open');a.setAttribute('aria-expanded','true')}})})})();</script>
 </body>
 </html>

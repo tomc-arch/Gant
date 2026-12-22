@@ -74,7 +74,7 @@ const LAMPE_FORCEE = ATELIER && params.has('lampe') ? params.get('lampe') === '1
 let MAIN_D = '';
 
 const TEXTES = {
-  carte: ['Placez une carte', 'À plat sur la table, entre les quatre repères.'],
+  carte: ['Placez une carte', 'À plat sur la table, sans remplir le cadre.'],
   'carte-placee': ['Carte placée', 'Elle sert d’étalon : ne la déplacez plus.'],
   'carte-perdue': ['Gardez la carte dans l’image.', 'Elle sert d’étalon pendant tout le geste.'],
   lampe: ['La lampe du téléphone s’allume.', 'La pièce est un peu sombre : elle éclaire la table.'],

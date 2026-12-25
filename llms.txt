@@ -38,6 +38,7 @@ Gantier-parfumeur : artisan qui fabrique des gants de peau et les parfume. Le m�
 - [L'art du gantier-parfumeur : de Mathieu Robert à la maison Marchais-Honoré](https://xn--marchais-honor-okb.com/dossier-gantiers-parfumeurs.html) (FR) · [The art of the glover-perfumer: from Mathieu Robert to Maison Marchais-Honoré](https://xn--marchais-honor-okb.com/dossier-glover-perfumers.html) (EN) : le lien entre la ganterie et la parfumerie ; Mathieu Robert, gantier-parfumeur du roi Henri IV (1606).
 - [Pourquoi Grenoble est devenue la capitale du gant](https://xn--marchais-honor-okb.com/dossier-grenoble-capitale-du-gant.html) (FR) · [Why Grenoble became the capital of the glove](https://xn--marchais-honor-okb.com/dossier-grenoble-glove-capital.html) (EN) : chevreau, savoir-faire du bassin grenoblois, mécanisation, exportations.
 - [Xavier Jouvin et la ganterie Jouvin](https://xn--marchais-honor-okb.com/dossier-xavier-jouvin.html) (FR) : vie de Xavier Jouvin (1801-1844), système de pointures, main-de-fer, brevets de 1834 à 1838, maison Jouvin jusqu’en 1964.
+- [Le gant français interdit en Angleterre](https://xn--marchais-honor-okb.com/dossier-gant-francais-angleterre.html) (FR) · [When French gloves were banned in England](https://xn--marchais-honor-okb.com/dossier-french-gloves-england.html) (EN) : prohibition des gants étrangers au Royaume-Uni jusqu’en 1826, ouverture du marché au gant de Grenoble, débats parlementaires de 1832.
 - [Tous les dossiers](https://xn--marchais-honor-okb.com/dossiers.html)
 
 ## Pages
@@ -90,4 +91,5 @@ Glover-perfumer (*gantier-parfumeur*): a craftsman who made leather gloves and s
 - [The art of the glover-perfumer: from Mathieu Robert to Maison Marchais-Honoré](https://xn--marchais-honor-okb.com/dossier-glover-perfumers.html) (EN) · [L'art du gantier-parfumeur](https://xn--marchais-honor-okb.com/dossier-gantiers-parfumeurs.html) (FR)
 - [Why Grenoble became the capital of the glove](https://xn--marchais-honor-okb.com/dossier-grenoble-glove-capital.html) (EN) · [Pourquoi Grenoble est devenue la capitale du gant](https://xn--marchais-honor-okb.com/dossier-grenoble-capitale-du-gant.html) (FR)
 - [Xavier Jouvin and the Jouvin glove firm](https://xn--marchais-honor-okb.com/dossier-xavier-jouvin.html) (FR, English summary)
+- [When French gloves were banned in England](https://xn--marchais-honor-okb.com/dossier-french-gloves-england.html) (EN) · [Le gant français interdit en Angleterre](https://xn--marchais-honor-okb.com/dossier-gant-francais-angleterre.html) (FR)
 - [All dossiers](https://xn--marchais-honor-okb.com/dossiers.html)

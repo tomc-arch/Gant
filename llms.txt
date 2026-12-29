@@ -39,6 +39,7 @@ Gantier-parfumeur : artisan qui fabrique des gants de peau et les parfume. Le m�
 - [Pourquoi Grenoble est devenue la capitale du gant](https://xn--marchais-honor-okb.com/dossier-grenoble-capitale-du-gant.html) (FR) · [Why Grenoble became the capital of the glove](https://xn--marchais-honor-okb.com/dossier-grenoble-glove-capital.html) (EN) : chevreau, savoir-faire du bassin grenoblois, mécanisation, exportations.
 - [Xavier Jouvin et la ganterie Jouvin](https://xn--marchais-honor-okb.com/dossier-xavier-jouvin.html) (FR) : vie de Xavier Jouvin (1801-1844), système de pointures, main-de-fer, brevets de 1834 à 1838, maison Jouvin jusqu’en 1964.
 - [Le gant français interdit en Angleterre](https://xn--marchais-honor-okb.com/dossier-gant-francais-angleterre.html) (FR) · [When French gloves were banned in England](https://xn--marchais-honor-okb.com/dossier-french-gloves-england.html) (EN) : prohibition des gants étrangers au Royaume-Uni jusqu’en 1826, ouverture du marché au gant de Grenoble, débats parlementaires de 1832.
+- [Higashikagawa, capitale japonaise du gant](https://xn--marchais-honor-okb.com/dossier-higashikagawa-gant-japonais.html) (FR) · [Higashikagawa, the glove capital of Japan](https://xn--marchais-honor-okb.com/dossier-higashikagawa-japanese-gloves.html) (EN) : origine de l’industrie japonaise du gant (1888-1899), exportations vers la Chine et les États-Unis, environ 90 % de la production japonaise.
 - [Tous les dossiers](https://xn--marchais-honor-okb.com/dossiers.html)
 
 ## Pages
@@ -92,4 +93,5 @@ Glover-perfumer (*gantier-parfumeur*): a craftsman who made leather gloves and s
 - [Why Grenoble became the capital of the glove](https://xn--marchais-honor-okb.com/dossier-grenoble-glove-capital.html) (EN) · [Pourquoi Grenoble est devenue la capitale du gant](https://xn--marchais-honor-okb.com/dossier-grenoble-capitale-du-gant.html) (FR)
 - [Xavier Jouvin and the Jouvin glove firm](https://xn--marchais-honor-okb.com/dossier-xavier-jouvin.html) (FR, English summary)
 - [When French gloves were banned in England](https://xn--marchais-honor-okb.com/dossier-french-gloves-england.html) (EN) · [Le gant français interdit en Angleterre](https://xn--marchais-honor-okb.com/dossier-gant-francais-angleterre.html) (FR)
+- [Higashikagawa, the glove capital of Japan](https://xn--marchais-honor-okb.com/dossier-higashikagawa-japanese-gloves.html) (EN) · [Higashikagawa, capitale japonaise du gant](https://xn--marchais-honor-okb.com/dossier-higashikagawa-gant-japonais.html) (FR)
 - [All dossiers](https://xn--marchais-honor-okb.com/dossiers.html)
